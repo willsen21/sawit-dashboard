@@ -15,9 +15,13 @@ export default function StoneSales() {
   const [form, setForm] = useState({ date: todayKey(), type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', paymentMethod: 'transfer' })
   const [useForm, setUseForm] = useState({ date: todayKey(), type: STONE_TYPES[0], quantityKg: '', note: '' })
   const [message, setMessage] = useState('')
-  const availableFor = (type) => stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
-    - stoneSales.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.netKg || 0), 0)
-    - stoneUses.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
+  const totalsFor = (type) => {
+    const added = stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
+    const sold = stoneSales.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.netKg || 0), 0)
+    const used = stoneUses.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
+    return { added, sold, used, available: added - sold - used }
+  }
+  const availableFor = (type) => totalsFor(type).available
   const rows = useMemo(() => [...stoneSales].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneSales])
   const saleTotal = Math.round((Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0) * parseRupiahInput(form.pricePerKg))
 
@@ -39,7 +43,7 @@ export default function StoneSales() {
     <header className="mb-6"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Pencatatan hasil</p><h1 className="mt-1 flex items-center gap-2 font-display text-2xl"><Mountain size={23} /> Penjualan Batu</h1><p className="mt-1 text-sm text-ink-500">Catat jenis batu, tanggal, sopir, dan berat bersih. Penjualan langsung mengurangi stok tersedia.</p></header>
     {!cloudReady && <p className="mb-4 rounded-md border border-gold-500/30 bg-gold-400/10 p-3 text-sm">Sedang memuat data bersama. Tunggu sebentar sebelum mencatat.</p>}
     {cloudError && <p role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{cloudError}</p>}
-    <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">{STONE_TYPES.map((type) => <article key={type} className="card p-4"><p className="text-sm text-ink-500">Stok tersedia · {type}</p><p className="mt-1 font-display text-2xl text-plantation-800">{number(availableFor(type))} kg</p></article>)}</section>
+    <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{STONE_TYPES.map((type) => { const total = totalsFor(type); return <article key={type} className="card overflow-hidden"><div className="h-1 bg-plantation-700"/><div className="p-4"><p className="font-medium">{type}</p><p className="mt-2 font-display text-2xl text-plantation-800">{number(total.available)} <span className="font-sans text-sm">kg tersedia</span></p><div className="mt-3 flex flex-wrap justify-between gap-1 border-t border-ink-900/8 pt-3 text-xs text-ink-500"><span>Masuk {number(total.added)} kg</span><span>Terjual {number(total.sold)} kg</span><span>Dipakai {number(total.used)} kg</span></div></div></article> })}</section>
     <section className="card mb-6 p-5 md:p-6"><div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-plantation-50 text-plantation-700"><PackageCheck size={19} /></span><div><h2 className="font-medium">Catat batu terjual</h2><p className="text-xs text-ink-500">Isi berat bersih yang keluar.</p></div></div>
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <div><label className="label" htmlFor="stone-date">Tanggal</label><input id="stone-date" className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></div>

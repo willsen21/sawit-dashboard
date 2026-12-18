@@ -168,4 +168,4 @@ export default function AdminDashboard() {
   </div>
 }
 
-function CashStat({ label, value, highlight, tone = '' }) { return <div className={`cash-stat rounded-xl border shadow-sm ${highlight ? 'border-gold-500/30 bg-gold-400/10' : 'border-plantation-900/10 bg-white'}`}><p className="text-xs font-medium text-ink-500">{label}</p><p className={`mt-1 font-display leading-tight ${highlight ? 'text-2xl' : 'text-xl'} ${tone}`}>{value}</p></div> }
+function CashStat({ label, value, highlight, tone = '' }) { return <div className={`cash-stat min-w-0 rounded-xl border shadow-sm ${highlight ? 'border-gold-500/30 bg-gold-400/10' : 'border-plantation-900/10 bg-white'}`}><p className="text-xs font-medium text-ink-500">{label}</p><p className={`mt-1 min-w-0 font-display leading-tight [overflow-wrap:anywhere] ${highlight ? 'text-[clamp(1rem,2.4vw,1.5rem)]' : 'text-[clamp(0.9rem,2vw,1.25rem)]'} ${tone}`}>{value}</p></div> }

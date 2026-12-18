@@ -352,7 +352,20 @@
   .welcome-toast { left: 1rem; right: 1rem; top: max(1rem, env(safe-area-inset-top)); }
   .mobile-header { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
   .table-scroll,
-  .card > .overflow-x-auto { max-height: min(58svh, 520px); -webkit-overflow-scrolling: touch; }
+  .card > .overflow-x-auto {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    cursor: auto;
+  }
+  .table-scroll .table-head,
+  .card > .overflow-x-auto .table-head { position: static; }
   .table-head { @apply px-3 py-2.5 text-[10px]; }
   .table-cell { @apply px-3 py-3 text-[13px]; }
   .pagination-bar { @apply items-stretch px-3; }

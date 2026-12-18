@@ -31,6 +31,7 @@ export default function AppLayout({ role }) {
 
     const findContainer = (target) => target.closest('.table-scroll, .card > .overflow-x-auto')
     const startDrag = (event) => {
+      if (event.pointerType !== 'mouse') return
       if (event.button !== 0 || event.target.closest('button, input, select, a, label')) return
       const container = findContainer(event.target)
       if (!container || container.scrollWidth <= container.clientWidth) return

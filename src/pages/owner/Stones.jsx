@@ -141,10 +141,11 @@ export default function Stones() {
         <StoneMetric label="Batu Split · modal batu + mobil + PP" value={`Rp${stoneProfitSummary.split.capital.toLocaleString('id-ID')}`} />
         <StoneMetric label="Batu Split · keuntungan aktual" value={`Rp${stoneProfitSummary.split.profit.toLocaleString('id-ID')}`} highlight />
       </div>
-      <div className="table-scroll"><table className="compact-table w-full min-w-[1280px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Modal</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthSales.length ? monthSales.map((row) => {
+      <div className="table-scroll"><table className="compact-table w-full min-w-[1450px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head">Batch stok PP terpakai</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Modal</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthSales.length ? monthSales.map((row) => {
         const isPaid = row.paymentStatus === 'paid' || row.paymentMethod === 'paid'
         const isTransfer = row.paymentMethod === 'transfer'
-        const economics = getStoneSaleEconomics(row, batchSaleCosts.get(row.id))
+        const batchCost = batchSaleCosts.get(row.id)
+        const economics = getStoneSaleEconomics(row, batchCost)
         const rowRevenue = economics.grossSale
         const rowProfit = economics.profit
         const rowCapital = economics.capitalCost
@@ -153,6 +154,7 @@ export default function Stones() {
           <td className="table-cell">{canonicalStoneType(row.type)}</td>
           <td className="table-cell">{row.driverName}</td>
           <td className="table-cell text-right font-medium">{number(row.netKg)} kg</td>
+          <td className="table-cell">{row.extraTruckCost ? <span className="text-plantation-800">PP langsung · Rp{(500_000 * (Number(row.truckCount) || 1)).toLocaleString('id-ID')}</span> : batchCost?.ppAffectedKg > 0 ? batchCost.ppAllocations.map((allocation, index) => <span key={`${allocation.date}-${index}`} className="block text-xs text-plantation-800">{formatShortDate(allocation.date)} · {number(allocation.quantityKg)} kg · +Rp{allocation.ppCost.toLocaleString('id-ID')}</span>) : batchCost?.known ? 'Tidak' : 'Belum diketahui'}{batchCost?.ppAffectedKg > 0 && batchCost.ppAffectedKg < Number(row.netKg || 0) ? <small className="block text-[10px] text-ink-500">Sebagian muatan</small> : null}</td>
           <td className="table-cell text-right">Rp{Number(row.pricePerKg || 0).toLocaleString('id-ID')}</td>
           <td className="table-cell text-right font-medium">Rp{rowRevenue.toLocaleString('id-ID')}</td>
           <td className="table-cell">{isTransfer ? 'Transfer' : row.paymentMethod === 'paid' ? 'Sudah dibayar' : '—'}</td>
@@ -162,7 +164,7 @@ export default function Stones() {
           <td className="table-cell max-w-xs whitespace-pre-wrap">{row.note || '—'}</td>
           <td className="table-cell"><div className="flex flex-wrap items-center gap-1">{isTransfer && !isPaid && <button type="button" className="btn-ghost !px-2 !py-1.5 text-xs" disabled={!cloudReady} onClick={() => setSaleToConfirm(row)}><CheckCircle2 size={14} /> Lunas</button>}{isPaid && <span className="px-1 text-xs text-ink-500">Selesai</span>}<button type="button" className="btn-ghost !px-2 !py-1.5" disabled={!cloudReady} onClick={() => openSaleEdit(row)} title="Edit penjualan"><Pencil size={15} /></button><button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" disabled={!cloudReady} onClick={() => setSaleToDelete(row)} title="Hapus penjualan"><Trash2 size={15} /></button></div></td>
         </tr>
-      }) : <tr><td colSpan="12" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>
+      }) : <tr><td colSpan="13" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>
     </section>
     <Modal open={Boolean(saleToConfirm)} onClose={() => setSaleToConfirm(null)} title="Konfirmasi pelunasan">
       {saleToConfirm && <div className="space-y-4"><p className="text-sm text-ink-700">Pastikan transfer untuk catatan berikut sudah diterima sebelum menandai lunas.</p><div className="rounded-lg bg-plantation-50 p-4 text-sm"><p><b>{canonicalStoneType(saleToConfirm.type)}</b> · {saleToConfirm.driverName}</p><p className="mt-1">{formatShortDate(saleToConfirm.date)} · {number(saleToConfirm.netKg)} kg</p></div><div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setSaleToConfirm(null)}>Batal</button><button type="button" className="btn-primary" onClick={confirmPaid}><CheckCircle2 size={16} /> Ya, tandai lunas</button></div></div>}

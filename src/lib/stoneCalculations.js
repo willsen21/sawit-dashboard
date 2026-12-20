@@ -40,6 +40,11 @@ export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
     batchesByType.get(type).push({
       remainingKg: Number(entry.quantityKg) || 0,
       unitCost: entry.capitalCost == null ? null : Number(entry.capitalCost) / (Number(entry.quantityKg) || 1),
+      stockDate: entry.date,
+      extraTruckCost: Boolean(entry.extraTruckCost),
+      ppUnitCost: entry.extraTruckCost
+        ? STONE_EXTRA_TRUCK_COST * (Number(entry.truckCount) || 1) / (Number(entry.quantityKg) || 1)
+        : 0,
     })
   }
 
@@ -63,6 +68,9 @@ export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
     const batches = batchesByType.get(canonicalStoneType(event.type)) || []
     let remaining = event.quantity
     let cost = 0
+    let ppCost = 0
+    let ppAffectedKg = 0
+    const ppAllocations = []
     let known = true
     for (const batch of batches) {
       if (remaining <= 0) break
@@ -70,11 +78,23 @@ export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
       const allocated = Math.min(remaining, batch.remainingKg)
       if (batch.unitCost === null) known = false
       else cost += batch.unitCost * allocated
+      if (batch.extraTruckCost) {
+        const allocatedPpCost = batch.ppUnitCost * allocated
+        ppCost += allocatedPpCost
+        ppAffectedKg += allocated
+        ppAllocations.push({ date: batch.stockDate, quantityKg: allocated, ppCost: Math.round(allocatedPpCost) })
+      }
       batch.remainingKg -= allocated
       remaining -= allocated
     }
     if (remaining > 0) known = false
-    if (event.kind === 'sale') costs.set(event.id, { capitalCost: known ? Math.round(cost) : null, known })
+    if (event.kind === 'sale') costs.set(event.id, {
+      capitalCost: known ? Math.round(cost) : null,
+      known,
+      ppCost: Math.round(ppCost),
+      ppAffectedKg,
+      ppAllocations,
+    })
   }
   return costs
 }

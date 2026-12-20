@@ -6,7 +6,7 @@ import { formatShortDate, todayKey } from '../../lib/dateUtils'
 import { STONE_TYPES, canonicalStoneType } from '../../lib/stoneUtils'
 import { formatKgInput } from '../../lib/kgUtils'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
-import { calculateStoneSaleBatchCosts, calculateStoneSaleEconomics } from '../../lib/stoneCalculations'
+import { calculateStoneSaleBatchCosts, getStoneSaleEconomics } from '../../lib/stoneCalculations'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
@@ -27,7 +27,7 @@ export default function StoneSales() {
   const saleTotal = Math.round((Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0) * parseRupiahInput(form.pricePerKg))
   const previewSale = { id: 'stone-sale-preview', ...form, netKg: Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0, pricePerKg: parseRupiahInput(form.pricePerKg), createdAt: new Date().toISOString() }
   const previewBatchCost = calculateStoneSaleBatchCosts(stoneStock, [...stoneSales, previewSale], stoneUses).get(previewSale.id)
-  const saleEconomics = calculateStoneSaleEconomics({ ...previewSale, capitalCost: previewBatchCost?.known ? previewBatchCost.capitalCost : null })
+  const saleEconomics = getStoneSaleEconomics(previewSale, previewBatchCost)
 
   function submit(event) {
     event.preventDefault()

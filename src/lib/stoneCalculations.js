@@ -4,6 +4,7 @@ export const STONE_SPLIT_PURCHASE_PER_KG = 164.5
 export const STONE_SPLIT_TRUCK_PER_KG = 140
 export const STONE_BESSCOSS_TRUCK_COST = 4_800_000
 export const STONE_EXTRA_TRUCK_COST = 500_000
+export const STONE_PP_COST_PER_KG = 15
 
 export function calculateStoneStockCost({ type, quantityKg, truckCount = 1, extraTruckCost = false }) {
   const canonicalType = canonicalStoneType(type)
@@ -25,13 +26,6 @@ export function calculateStoneStockCost({ type, quantityKg, truckCount = 1, extr
   }
 }
 
-export function calculateStoneSaleEconomics({ type, netKg, pricePerKg, capitalCost = null }) {
-  const quantity = Number(netKg) || 0
-  const price = Number(pricePerKg) || 0
-  const grossSale = Math.round(quantity * price)
-  return { grossSale, capitalCost, profit: capitalCost === null ? null : grossSale - Number(capitalCost) }
-}
-
 export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
   const batchesByType = new Map()
   const addBatch = (entry) => {
@@ -39,12 +33,9 @@ export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
     if (!batchesByType.has(type)) batchesByType.set(type, [])
     batchesByType.get(type).push({
       remainingKg: Number(entry.quantityKg) || 0,
-      unitCost: entry.capitalCost == null ? null : Number(entry.capitalCost) / (Number(entry.quantityKg) || 1),
       stockDate: entry.date,
       extraTruckCost: Boolean(entry.extraTruckCost),
-      ppUnitCost: entry.extraTruckCost
-        ? STONE_EXTRA_TRUCK_COST * (Number(entry.truckCount) || 1) / (Number(entry.quantityKg) || 1)
-        : 0,
+      ppKnown: Boolean(entry.costDetailsEntered),
     })
   }
 
@@ -67,31 +58,26 @@ export function calculateStoneSaleBatchCosts(stockEntries, sales, uses = []) {
     }
     const batches = batchesByType.get(canonicalStoneType(event.type)) || []
     let remaining = event.quantity
-    let cost = 0
-    let ppCost = 0
     let ppAffectedKg = 0
+    let ppKnown = true
     const ppAllocations = []
-    let known = true
     for (const batch of batches) {
       if (remaining <= 0) break
       if (batch.remainingKg <= 0) continue
       const allocated = Math.min(remaining, batch.remainingKg)
-      if (batch.unitCost === null) known = false
-      else cost += batch.unitCost * allocated
+      if (!batch.ppKnown) ppKnown = false
       if (batch.extraTruckCost) {
-        const allocatedPpCost = batch.ppUnitCost * allocated
-        ppCost += allocatedPpCost
         ppAffectedKg += allocated
-        ppAllocations.push({ date: batch.stockDate, quantityKg: allocated, ppCost: Math.round(allocatedPpCost) })
+        ppAllocations.push({ date: batch.stockDate, quantityKg: allocated })
       }
       batch.remainingKg -= allocated
       remaining -= allocated
     }
-    if (remaining > 0) known = false
+    if (remaining > 0) {
+      ppKnown = false
+    }
     if (event.kind === 'sale') costs.set(event.id, {
-      capitalCost: known ? Math.round(cost) : null,
-      known,
-      ppCost: Math.round(ppCost),
+      ppKnown,
       ppAffectedKg,
       ppAllocations,
     })
@@ -104,20 +90,26 @@ function byDateAndTime(a, b) {
 }
 
 export function getStoneSaleEconomics(sale, batchCost = null) {
-  if (Number.isFinite(Number(sale.capitalCost)) && sale.capitalCost != null) {
-    const grossSale = Number(sale.total || Math.round((Number(sale.netKg) || 0) * (Number(sale.pricePerKg) || 0)))
-    return { grossSale, capitalCost: Number(sale.capitalCost), profit: Number(sale.profit ?? grossSale - Number(sale.capitalCost)), legacy: false }
-  }
-
-  if (batchCost?.known && batchCost.capitalCost != null) {
-    const grossSale = Number(sale.total || Math.round((Number(sale.netKg) || 0) * (Number(sale.pricePerKg) || 0)))
-    return { grossSale, capitalCost: batchCost.capitalCost, profit: grossSale - batchCost.capitalCost, legacy: false }
-  }
-
   const type = canonicalStoneType(sale.type)
-  const legacyProfitPerKg = type === STONE_TYPES[0] ? 110 : type.startsWith('Batu Split') ? 120 : null
-  if (legacyProfitPerKg === null) return { grossSale: Number(sale.total || 0), capitalCost: null, profit: null, legacy: true }
+  const netKg = Number(sale.netKg) || 0
+  const pricePerKg = Number(sale.pricePerKg) || 0
   const grossSale = Number(sale.total || Math.round((Number(sale.netKg) || 0) * (Number(sale.pricePerKg) || 0)))
-  const profit = Math.round((Number(sale.netKg) || 0) * legacyProfitPerKg)
-  return { grossSale, capitalCost: grossSale - profit, profit, legacy: true }
+  const ppAffectedKg = sale.extraTruckCost && sale.costMethod !== 'stock'
+    ? netKg
+    : Math.min(netKg, Number(batchCost?.ppAffectedKg) || 0)
+  const legacy = !batchCost?.ppKnown && !sale.extraTruckCost
+
+  if (type === STONE_TYPES[0]) {
+    const profit = Math.round(netKg * 110 - ppAffectedKg * STONE_PP_COST_PER_KG)
+    return { grossSale, capitalCost: grossSale - profit, profit, legacy }
+  }
+  if (type.startsWith('Batu Split')) {
+    const capitalCost = Math.round(netKg * (STONE_SPLIT_PURCHASE_PER_KG + STONE_SPLIT_TRUCK_PER_KG) + ppAffectedKg * STONE_PP_COST_PER_KG)
+    return { grossSale, capitalCost, profit: grossSale - capitalCost, legacy }
+  }
+  if (Number.isFinite(Number(sale.capitalCost)) && sale.capitalCost != null) {
+    const capitalCost = Number(sale.capitalCost)
+    return { grossSale, capitalCost, profit: Number(sale.profit ?? grossSale - capitalCost), legacy: true }
+  }
+  return { grossSale, capitalCost: null, profit: null, legacy: true }
 }

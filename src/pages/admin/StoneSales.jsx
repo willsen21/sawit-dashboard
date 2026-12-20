@@ -6,13 +6,14 @@ import { formatShortDate, todayKey } from '../../lib/dateUtils'
 import { STONE_TYPES, canonicalStoneType } from '../../lib/stoneUtils'
 import { formatKgInput } from '../../lib/kgUtils'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
+import { calculateStoneSaleEconomics, STONE_EXTRA_TRUCK_COST } from '../../lib/stoneCalculations'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
 export default function StoneSales() {
   const { currentUser } = useAuth()
   const { stoneStock, stoneSales, stoneUses, addStoneSale, addStoneUse, cloudReady, cloudError } = useData()
-  const [form, setForm] = useState({ date: todayKey(), type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', paymentMethod: 'transfer' })
+  const [form, setForm] = useState({ date: todayKey(), type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', truckCount: '1', extraTruckCost: false, paymentMethod: 'transfer' })
   const [useForm, setUseForm] = useState({ date: todayKey(), type: STONE_TYPES[0], quantityKg: '', note: '' })
   const [message, setMessage] = useState('')
   const totalsFor = (type) => {
@@ -24,6 +25,7 @@ export default function StoneSales() {
   const availableFor = (type) => totalsFor(type).available
   const rows = useMemo(() => [...stoneSales].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneSales])
   const saleTotal = Math.round((Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0) * parseRupiahInput(form.pricePerKg))
+  const saleEconomics = calculateStoneSaleEconomics({ ...form, netKg: Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0, pricePerKg: parseRupiahInput(form.pricePerKg) })
 
   function submit(event) {
     event.preventDefault()
@@ -47,11 +49,14 @@ export default function StoneSales() {
     <section className="card mb-6 p-5 md:p-6"><div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-plantation-50 text-plantation-700"><PackageCheck size={19} /></span><div><h2 className="font-medium">Catat batu terjual</h2><p className="text-xs text-ink-500">Isi berat bersih yang keluar.</p></div></div>
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <div><label className="label" htmlFor="stone-date">Tanggal</label><input id="stone-date" className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></div>
-        <div><label className="label" htmlFor="stone-type">Jenis batu</label><select id="stone-type" className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{STONE_TYPES.map((type) => <option key={type}>{type}</option>)}</select><p className="mt-1 text-xs text-ink-500">Tersedia {number(availableFor(form.type))} kg</p></div>
+        <div><label className="label" htmlFor="stone-type">Jenis batu</label><select id="stone-type" className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, pricePerKg: e.target.value.startsWith('Batu Split') ? '425' : '' })}>{STONE_TYPES.map((type) => <option key={type}>{type}</option>)}</select><p className="mt-1 text-xs text-ink-500">Tersedia {number(availableFor(form.type))} kg</p></div>
         <div><label className="label" htmlFor="stone-driver">Nama sopir</label><input id="stone-driver" className="input" value={form.driverName} onChange={(e) => setForm({ ...form, driverName: e.target.value })} placeholder="Contoh: Pak Andi" required /></div>
         <div><label className="label" htmlFor="stone-weight">Berat bersih (kg)</label><input id="stone-weight" className="input" type="text" inputMode="decimal" value={form.netKg} onChange={(e) => setForm({ ...form, netKg: formatKgInput(e.target.value) })} placeholder="Contoh: 1.250 atau 1.250,5" required /></div>
-        <div><label className="label" htmlFor="stone-price">Harga jual per kg (Rp)</label><input id="stone-price" className="input" type="text" inputMode="numeric" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: formatRupiahInput(e.target.value) })} placeholder="Contoh: 85.000" required /><p className="mt-1 text-xs text-ink-500">Total penjualan: Rp{saleTotal.toLocaleString('id-ID')}</p></div>
+        <div><label className="label" htmlFor="stone-price">Harga jual aktual per kg (Rp)</label><input id="stone-price" className="input" type="text" inputMode="numeric" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: formatRupiahInput(e.target.value) })} placeholder={form.type.startsWith('Batu Split') ? 'Harga normal 425; isi 410 bila diskon' : 'Masukkan harga jual aktual'} required /><p className="mt-1 text-xs text-ink-500">Harga yang diisi menjadi dasar total penjualan. Total: Rp{saleTotal.toLocaleString('id-ID')}</p></div>
+        <div><label className="label" htmlFor="stone-trucks">Jumlah mobil</label><input id="stone-trucks" className="input" type="number" min="1" step="1" value={form.truckCount} onChange={(e) => setForm({ ...form, truckCount: e.target.value })} required /><p className="mt-1 text-xs text-ink-500">Untuk membagi biaya tetap angkutan.</p></div>
+        <label className="flex items-start gap-2 rounded-lg border border-ink-900/10 bg-paper-50 p-3 text-sm"><input className="mt-1" type="checkbox" checked={form.extraTruckCost} onChange={(e) => setForm({ ...form, extraTruckCost: e.target.checked })} /><span>Tambahan biaya PP <b>Rp{STONE_EXTRA_TRUCK_COST.toLocaleString('id-ID')}/mobil</b><small className="mt-1 block text-xs text-ink-500">Modal bertambah sesuai jumlah mobil; per kg dibagi dari berat transaksi.</small></span></label>
         <div><label className="label" htmlFor="stone-payment">Pembayaran</label><select id="stone-payment" className="input" value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}><option value="transfer">Transfer — menunggu konfirmasi owner</option><option value="paid">Sudah dibayar — lunas</option></select></div>
+        <div className="md:col-span-2 lg:col-span-4 rounded-lg bg-plantation-50 p-3 text-sm text-plantation-950"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Penjualan kotor</span><b>Rp{saleEconomics.grossSale.toLocaleString('id-ID')}</b><span>Modal angkutan & batu</span><b>{saleEconomics.capitalCost == null ? 'Tidak dihitung untuk jenis ini' : `Rp${saleEconomics.capitalCost.toLocaleString('id-ID')}`}</b><span>Keuntungan sementara</span><b className={saleEconomics.profit != null && saleEconomics.profit < 0 ? 'text-red-700' : ''}>{saleEconomics.profit == null ? '—' : `Rp${saleEconomics.profit.toLocaleString('id-ID')}`}</b></div><p className="mt-2 text-xs text-plantation-700">{form.type === STONE_TYPES[0] ? 'Modal Besscoss: Rp4.800.000 × jumlah mobil' : form.type.startsWith('Batu Split') ? 'Modal Split: (Rp164,5 + Rp140) × kg' : 'Modal belum ditetapkan untuk jenis ini'}{form.extraTruckCost ? ' + Rp500.000 × jumlah mobil' : ''}.</p></div>
         <div className="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">{message && <p role="status" className={`text-sm ${message.includes('tersimpan') ? 'text-plantation-700' : 'text-red-700'}`}>{message}</p>}<button className="btn-primary ml-auto" type="submit" disabled={!cloudReady}><Plus size={16} /> Simpan penjualan</button></div>
       </form>
     </section>

@@ -6,16 +6,10 @@ import { formatShortDate, todayKey } from '../../lib/dateUtils'
 import { STONE_TYPES, canonicalStoneType } from '../../lib/stoneUtils'
 import { formatKgInput } from '../../lib/kgUtils'
 import { formatRupiahInput } from '../../lib/currencyInput'
+import { getStoneSaleEconomics } from '../../lib/stoneCalculations'
 import Modal from '../../components/Modal'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
-const stoneCapitalPerKg = (type) => {
-  const canonicalType = canonicalStoneType(type)
-  if (canonicalType === STONE_TYPES[0]) return 110
-  if (canonicalType.startsWith('Batu Split')) return 120
-  return null
-}
-
 export default function Stones() {
   const { currentUser } = useAuth()
   const { stoneStock, stoneSales, stoneUses, addStoneStock, updateStoneStock, deleteStoneStock, updateStoneSale, deleteStoneSale, markStoneSalePaid, cloudReady, cloudError } = useData()
@@ -29,7 +23,7 @@ export default function Stones() {
   const [saleToEdit, setSaleToEdit] = useState(null)
   const [saleToDelete, setSaleToDelete] = useState(null)
   const [salesMonth, setSalesMonth] = useState(() => todayKey().slice(0, 7))
-  const [saleEditForm, setSaleEditForm] = useState({ date: '', type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', paymentMethod: 'transfer', note: '' })
+  const [saleEditForm, setSaleEditForm] = useState({ date: '', type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', truckCount: '1', extraTruckCost: false, paymentMethod: 'transfer', note: '' })
   const [saleEditError, setSaleEditError] = useState('')
   const totals = (type) => {
     const added = stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
@@ -41,21 +35,20 @@ export default function Stones() {
   const stockRows = useMemo(() => [...stoneStock].sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneStock])
   const monthSales = useMemo(() => rows.filter((sale) => sale.date?.slice(0, 7) === salesMonth), [rows, salesMonth])
   const stoneProfitSummary = useMemo(() => monthSales.reduce((summary, sale) => {
-    const capitalPerKg = stoneCapitalPerKg(sale.type)
-    if (capitalPerKg === null) return summary
-    const group = capitalPerKg === 110 ? summary.besscoss : summary.split
+    const canonicalType = canonicalStoneType(sale.type)
+    const group = canonicalType === STONE_TYPES[0] ? summary.besscoss : canonicalType.startsWith('Batu Split') ? summary.split : null
+    if (!group) return summary
     const netKg = Number(sale.netKg || 0)
-    const pricePerKg = Number(sale.pricePerKg || 0)
     group.netKg += netKg
-    const revenue = Number(sale.total || Math.round(netKg * pricePerKg))
-    const profit = Math.round(netKg * capitalPerKg)
-    group.revenue += revenue
-    group.profit += profit
-    group.capital += revenue - profit
+    const economics = getStoneSaleEconomics(sale)
+    group.revenue += economics.grossSale
+    group.profit += economics.profit || 0
+    group.capital += economics.capitalCost || 0
+    group.legacyCount += economics.legacy ? 1 : 0
     return summary
   }, {
-    besscoss: { netKg: 0, revenue: 0, capital: 0, profit: 0 },
-    split: { netKg: 0, revenue: 0, capital: 0, profit: 0 },
+    besscoss: { netKg: 0, revenue: 0, capital: 0, profit: 0, legacyCount: 0 },
+    split: { netKg: 0, revenue: 0, capital: 0, profit: 0, legacyCount: 0 },
   }), [monthSales])
 
   function shiftSalesMonth(amount) {
@@ -104,7 +97,7 @@ export default function Stones() {
 
   function openSaleEdit(row) {
     setSaleToEdit(row)
-    setSaleEditForm({ date: row.date, type: canonicalStoneType(row.type), driverName: row.driverName || '', netKg: number(row.netKg), pricePerKg: formatRupiahInput(row.pricePerKg || 0), paymentMethod: row.paymentMethod === 'paid' ? 'paid' : 'transfer', note: row.note || '' })
+    setSaleEditForm({ date: row.date, type: canonicalStoneType(row.type), driverName: row.driverName || '', netKg: number(row.netKg), pricePerKg: formatRupiahInput(row.pricePerKg || 0), truckCount: String(row.truckCount || 1), extraTruckCost: Boolean(row.extraTruckCost), paymentMethod: row.paymentMethod === 'paid' ? 'paid' : 'transfer', note: row.note || '' })
     setSaleEditError('')
   }
 
@@ -135,39 +128,40 @@ export default function Stones() {
     </section>
     <section className="card mb-6 overflow-hidden"><div className="border-b border-ink-900/10 px-5 py-4"><h2 className="font-medium">Pemakaian batu untuk kantor</h2><p className="mt-1 text-xs text-ink-500">Riwayat pemakaian yang dicatat admin dan pengurangannya dari persediaan.</p></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Jumlah digunakan</th><th className="table-head">Catatan</th></tr></thead><tbody>{stoneUses.length ? [...stoneUses].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell">{row.note || '—'}</td></tr>) : <tr><td colSpan="4" className="table-cell py-10 text-center text-ink-500">Belum ada pemakaian batu kantor.</td></tr>}</tbody></table></div></section>
     <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-900/10 px-5 py-4"><div><h2 className="font-medium">Batu yang terjual</h2><p className="mt-1 text-xs text-ink-500">Riwayat penjualan per bulan, status pembayaran, dan nama sopir.</p><p className="mt-1 text-xs text-ink-500">Keuntungan Besscoss = berat bersih × Rp110/kg; keuntungan semua Batu Split = berat bersih × Rp120/kg. Modal = total jual − keuntungan.</p></div><div className="flex items-center gap-2"><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /><span className="hidden sm:inline">Bulan sebelumnya</span></button><span className="min-w-36 text-center font-medium capitalize text-plantation-950">{salesMonthLabel}</span><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(1)} aria-label="Bulan berikutnya"><span className="hidden sm:inline">Bulan berikutnya</span><ChevronRight size={17} /></button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-900/10 px-5 py-4"><div><h2 className="font-medium">Batu yang terjual</h2><p className="mt-1 text-xs text-ink-500">Penjualan kotor memakai harga jual aktual. Modal dan untung dihitung dari jenis batu, jumlah mobil, dan tambahan biaya PP.</p><p className="mt-1 text-xs text-ink-500">{stoneProfitSummary.besscoss.legacyCount + stoneProfitSummary.split.legacyCount ? `${stoneProfitSummary.besscoss.legacyCount + stoneProfitSummary.split.legacyCount} catatan lama masih memakai estimasi tarif sebelumnya; edit catatan untuk memasukkan rincian biaya mobil.` : 'Semua catatan bulan ini memakai rincian modal terbaru.'}</p></div><div className="flex items-center gap-2"><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /><span className="hidden sm:inline">Bulan sebelumnya</span></button><span className="min-w-36 text-center font-medium capitalize text-plantation-950">{salesMonthLabel}</span><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(1)} aria-label="Bulan berikutnya"><span className="hidden sm:inline">Bulan berikutnya</span><ChevronRight size={17} /></button></div></div>
       <div className="grid gap-3 border-b border-ink-900/10 bg-paper-50/50 p-4 sm:grid-cols-2 xl:grid-cols-4">
         <StoneMetric label="Besscoss · berat terjual" value={`${number(stoneProfitSummary.besscoss.netKg)} kg`} />
         <StoneMetric label="Besscoss · penjualan kotor" value={`Rp${stoneProfitSummary.besscoss.revenue.toLocaleString('id-ID')}`} />
-        <StoneMetric label="Besscoss · modal (total jual − untung)" value={`Rp${stoneProfitSummary.besscoss.capital.toLocaleString('id-ID')}`} />
-        <StoneMetric label="Besscoss · keuntungan Rp110/kg" value={`Rp${stoneProfitSummary.besscoss.profit.toLocaleString('id-ID')}`} highlight />
+        <StoneMetric label="Besscoss · modal mobil + PP" value={`Rp${stoneProfitSummary.besscoss.capital.toLocaleString('id-ID')}`} />
+        <StoneMetric label="Besscoss · keuntungan aktual" value={`Rp${stoneProfitSummary.besscoss.profit.toLocaleString('id-ID')}`} highlight />
         <StoneMetric label="Batu Split · berat terjual" value={`${number(stoneProfitSummary.split.netKg)} kg`} />
         <StoneMetric label="Batu Split · penjualan kotor" value={`Rp${stoneProfitSummary.split.revenue.toLocaleString('id-ID')}`} />
-        <StoneMetric label="Batu Split · modal (total jual − untung)" value={`Rp${stoneProfitSummary.split.capital.toLocaleString('id-ID')}`} />
-        <StoneMetric label="Batu Split · keuntungan Rp120/kg" value={`Rp${stoneProfitSummary.split.profit.toLocaleString('id-ID')}`} highlight />
+        <StoneMetric label="Batu Split · modal batu + mobil + PP" value={`Rp${stoneProfitSummary.split.capital.toLocaleString('id-ID')}`} />
+        <StoneMetric label="Batu Split · keuntungan aktual" value={`Rp${stoneProfitSummary.split.profit.toLocaleString('id-ID')}`} highlight />
       </div>
-      <div className="table-scroll"><table className="compact-table w-full min-w-[1280px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Modal</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthSales.length ? monthSales.map((row) => {
+      <div className="table-scroll"><table className="compact-table w-full min-w-[1360px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Mobil / PP</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Modal</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthSales.length ? monthSales.map((row) => {
         const isPaid = row.paymentStatus === 'paid' || row.paymentMethod === 'paid'
         const isTransfer = row.paymentMethod === 'transfer'
-        const capitalPerKg = stoneCapitalPerKg(row.type)
-        const rowRevenue = Number(row.total || Math.round(Number(row.netKg || 0) * Number(row.pricePerKg || 0)))
-        const rowProfit = capitalPerKg === null ? null : Math.round(Number(row.netKg || 0) * capitalPerKg)
-        const rowCapital = capitalPerKg === null ? null : rowRevenue - rowProfit
+        const economics = getStoneSaleEconomics(row)
+        const rowRevenue = economics.grossSale
+        const rowProfit = economics.profit
+        const rowCapital = economics.capitalCost
         return <tr key={row.id}>
           <td className="table-cell">{formatShortDate(row.date)}</td>
           <td className="table-cell">{canonicalStoneType(row.type)}</td>
           <td className="table-cell">{row.driverName}</td>
           <td className="table-cell text-right font-medium">{number(row.netKg)} kg</td>
+          <td className="table-cell text-right">{row.truckCount || '—'}{row.extraTruckCost ? ' / +Rp500rb' : ''}</td>
           <td className="table-cell text-right">Rp{Number(row.pricePerKg || 0).toLocaleString('id-ID')}</td>
-          <td className="table-cell text-right font-medium">Rp{Number(row.total || 0).toLocaleString('id-ID')}</td>
+          <td className="table-cell text-right font-medium">Rp{rowRevenue.toLocaleString('id-ID')}</td>
           <td className="table-cell">{isTransfer ? 'Transfer' : row.paymentMethod === 'paid' ? 'Sudah dibayar' : '—'}</td>
           <td className="table-cell">{isPaid ? <span className="rounded-full bg-plantation-700/10 px-2.5 py-1 text-xs font-medium text-plantation-800">Lunas</span> : isTransfer ? <span className="rounded-full bg-gold-400/20 px-2.5 py-1 text-xs font-medium text-gold-700">Menunggu owner</span> : '—'}</td>
-          <td className="table-cell text-right">{rowCapital === null ? '—' : `Rp${rowCapital.toLocaleString('id-ID')}`}</td>
+          <td className="table-cell text-right">{rowCapital === null ? '—' : `Rp${rowCapital.toLocaleString('id-ID')}`}{economics.legacy && rowCapital !== null ? <small className="block text-[10px] text-ink-400">estimasi lama</small> : null}</td>
           <td className={`table-cell text-right font-medium ${rowProfit < 0 ? 'text-red-700' : 'text-plantation-800'}`}>{rowProfit === null ? '—' : `Rp${rowProfit.toLocaleString('id-ID')}`}</td>
           <td className="table-cell max-w-xs whitespace-pre-wrap">{row.note || '—'}</td>
           <td className="table-cell"><div className="flex flex-wrap items-center gap-1">{isTransfer && !isPaid && <button type="button" className="btn-ghost !px-2 !py-1.5 text-xs" disabled={!cloudReady} onClick={() => setSaleToConfirm(row)}><CheckCircle2 size={14} /> Lunas</button>}{isPaid && <span className="px-1 text-xs text-ink-500">Selesai</span>}<button type="button" className="btn-ghost !px-2 !py-1.5" disabled={!cloudReady} onClick={() => openSaleEdit(row)} title="Edit penjualan"><Pencil size={15} /></button><button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" disabled={!cloudReady} onClick={() => setSaleToDelete(row)} title="Hapus penjualan"><Trash2 size={15} /></button></div></td>
         </tr>
-      }) : <tr><td colSpan="12" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>
+      }) : <tr><td colSpan="13" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>
     </section>
     <Modal open={Boolean(saleToConfirm)} onClose={() => setSaleToConfirm(null)} title="Konfirmasi pelunasan">
       {saleToConfirm && <div className="space-y-4"><p className="text-sm text-ink-700">Pastikan transfer untuk catatan berikut sudah diterima sebelum menandai lunas.</p><div className="rounded-lg bg-plantation-50 p-4 text-sm"><p><b>{canonicalStoneType(saleToConfirm.type)}</b> · {saleToConfirm.driverName}</p><p className="mt-1">{formatShortDate(saleToConfirm.date)} · {number(saleToConfirm.netKg)} kg</p></div><div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setSaleToConfirm(null)}>Batal</button><button type="button" className="btn-primary" onClick={confirmPaid}><CheckCircle2 size={16} /> Ya, tandai lunas</button></div></div>}
@@ -192,6 +186,8 @@ export default function Stones() {
         <div><label className="label" htmlFor="edit-sale-driver">Nama sopir</label><input id="edit-sale-driver" className="input" value={saleEditForm.driverName} onChange={(e) => setSaleEditForm({ ...saleEditForm, driverName: e.target.value })} required /></div>
         <div><label className="label" htmlFor="edit-sale-kg">Berat bersih (kg)</label><input id="edit-sale-kg" className="input" inputMode="decimal" value={saleEditForm.netKg} onChange={(e) => setSaleEditForm({ ...saleEditForm, netKg: formatKgInput(e.target.value) })} required /></div>
         <div><label className="label" htmlFor="edit-sale-price">Harga jual per kg (Rp)</label><input id="edit-sale-price" className="input" inputMode="numeric" value={saleEditForm.pricePerKg} onChange={(e) => setSaleEditForm({ ...saleEditForm, pricePerKg: formatRupiahInput(e.target.value) })} required /></div>
+        <div><label className="label" htmlFor="edit-sale-trucks">Jumlah mobil</label><input id="edit-sale-trucks" className="input" type="number" min="1" step="1" value={saleEditForm.truckCount} onChange={(e) => setSaleEditForm({ ...saleEditForm, truckCount: e.target.value })} required /></div>
+        <label className="flex items-start gap-2 rounded-lg border border-ink-900/10 bg-paper-50 p-3 text-sm"><input className="mt-1" type="checkbox" checked={saleEditForm.extraTruckCost} onChange={(e) => setSaleEditForm({ ...saleEditForm, extraTruckCost: e.target.checked })} /><span>Tambahan biaya PP Rp500.000/mobil</span></label>
         <div><label className="label" htmlFor="edit-sale-payment">Pembayaran</label><select id="edit-sale-payment" className="input" value={saleEditForm.paymentMethod} onChange={(e) => setSaleEditForm({ ...saleEditForm, paymentMethod: e.target.value })}><option value="transfer">Transfer — menunggu konfirmasi</option><option value="paid">Sudah dibayar</option></select></div>
         <div><label className="label" htmlFor="edit-sale-note">Catatan owner (opsional)</label><textarea id="edit-sale-note" className="input min-h-24" value={saleEditForm.note} onChange={(e) => setSaleEditForm({ ...saleEditForm, note: e.target.value })} placeholder="Tambahkan keterangan untuk penjualan ini" /></div>
         {saleEditError && <p role="alert" className="text-sm text-red-700">{saleEditError}</p>}

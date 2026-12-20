@@ -7,7 +7,7 @@ import { STONE_TYPES, canonicalStoneType } from '../lib/stoneUtils'
 import { parseKgInput } from '../lib/kgUtils'
 import { parseRupiahInput } from '../lib/currencyInput'
 import { calculateFarmHarvest } from '../lib/farmCalculations'
-import { calculateStoneSaleEconomics } from '../lib/stoneCalculations'
+import { calculateStoneStockCost } from '../lib/stoneCalculations'
 
 const DataContext = createContext(null)
 
@@ -569,13 +569,15 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     return { ok: true }
   }
 
-  function addStoneStock({ date, type, quantityKg, note = '', ownerId }) {
+  function addStoneStock({ date, type, quantityKg, note = '', ownerId, truckCount = 1, extraTruckCost = false }) {
     if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat menambahkan stok batu.' }
     const quantity = parseKgInput(quantityKg)
-    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0) {
+    const vehicles = Number(truckCount)
+    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(vehicles) || vehicles < 1) {
       return { ok: false, message: 'Jenis, tanggal, dan jumlah stok harus diisi dengan benar.' }
     }
-    const entry = { id: `stone-stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, quantityKg: quantity, note: note.trim(), ownerId, createdAt: new Date().toISOString() }
+    const costDetails = calculateStoneStockCost({ type, quantityKg: quantity, truckCount: vehicles, extraTruckCost })
+    const entry = { id: `stone-stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost: Boolean(extraTruckCost), capitalCost: costDetails.capitalCost, costDetailsEntered: true, note: note.trim(), ownerId, createdAt: new Date().toISOString() }
     setStoneStock((prev) => [entry, ...prev])
     addAuditLog({ action: 'Menambah stok batu', actorId: ownerId, detail: `${type}: ${quantity.toLocaleString('id-ID')} kg` })
     return { ok: true, entry }
@@ -587,9 +589,11 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     if (!existing) return { ok: false, message: 'Catatan stok batu tidak ditemukan.' }
     const type = patch.type || existing.type
     const quantity = parseKgInput(patch.quantityKg ?? existing.quantityKg)
-    const cost = Number(String(patch.capitalCost ?? existing.capitalCost ?? 0).replaceAll('.', '')) || 0
+    const vehicles = Number(patch.truckCount ?? existing.truckCount ?? 1)
+    const extraTruckCost = Boolean(patch.extraTruckCost ?? existing.extraTruckCost ?? false)
+    const costDetailsEntered = Boolean(patch.costDetailsEntered ?? existing.costDetailsEntered ?? false)
     const date = patch.date || existing.date
-    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(cost) || cost < 0) {
+    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(vehicles) || vehicles < 1) {
       return { ok: false, message: 'Tanggal, jenis, jumlah kg, dan modal harus diisi dengan benar.' }
     }
     const affectedTypes = new Set([canonicalStoneType(existing.type), canonicalStoneType(type)])
@@ -600,7 +604,8 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
       const totalUsed = stoneUses.filter((item) => canonicalStoneType(item.type) === affectedType).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
       if (totalStock < totalSold + totalUsed) return { ok: false, message: `Jumlah stok ${affectedType} tidak bisa kurang dari total keluar (${(totalSold + totalUsed).toLocaleString('id-ID')} kg).` }
     }
-    const updated = { ...existing, ...patch, date, type, quantityKg: quantity, capitalCost: cost, note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
+    const costDetails = costDetailsEntered ? calculateStoneStockCost({ type, quantityKg: quantity, truckCount: vehicles, extraTruckCost }) : null
+    const updated = { ...existing, ...patch, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost, costDetailsEntered, capitalCost: costDetails?.capitalCost ?? (costDetailsEntered ? null : existing.capitalCost ?? null), note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
     setStoneStock((prev) => prev.map((item) => item.id === id ? updated : item))
     addAuditLog({ action: 'Mengubah stok batu', actorId: ownerId, detail: `${type}: ${quantity.toLocaleString('id-ID')} kg` })
     return { ok: true, entry: updated }
@@ -619,22 +624,21 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     return { ok: true }
   }
 
-  function addStoneSale({ date, type, driverName, netKg, pricePerKg, paymentMethod, adminId, truckCount = 1, extraTruckCost = false }) {
+  function addStoneSale({ date, type, driverName, netKg, pricePerKg, paymentMethod, adminId }) {
     if (currentUser?.role !== 'admin') return { ok: false, message: 'Pencatatan penjualan batu hanya tersedia untuk admin.' }
     const quantity = parseKgInput(netKg)
     const price = parseRupiahInput(pricePerKg)
-    const vehicles = Number(truckCount)
-    if (!STONE_TYPES.includes(type) || !date || !driverName?.trim() || !Number.isFinite(quantity) || quantity <= 0 || price <= 0 || !Number.isInteger(vehicles) || vehicles < 1 || !['transfer', 'paid'].includes(paymentMethod)) {
+    if (!STONE_TYPES.includes(type) || !date || !driverName?.trim() || !Number.isFinite(quantity) || quantity <= 0 || price <= 0 || !['transfer', 'paid'].includes(paymentMethod)) {
       return { ok: false, message: 'Tanggal, jenis batu, nama sopir, berat, harga per kg, dan status pembayaran wajib diisi.' }
     }
     const available = stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
       - stoneSales.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.netKg || 0), 0)
       - stoneUses.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     if (quantity > available) return { ok: false, message: `Stok ${type} tidak cukup. Tersedia ${available.toLocaleString('id-ID')} kg.` }
-    const economics = calculateStoneSaleEconomics({ type, netKg: quantity, pricePerKg: price, truckCount: vehicles, extraTruckCost })
-    const sale = { id: `stone-sale-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, driverName: driverName.trim(), netKg: quantity, pricePerKg: price, total: economics.grossSale, truckCount: economics.truckCount, extraTruckCost: Boolean(extraTruckCost), capitalCost: economics.capitalCost, profit: economics.profit, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', adminId, createdAt: new Date().toISOString() }
+    const total = Math.round(quantity * price)
+    const sale = { id: `stone-sale-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, driverName: driverName.trim(), netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', adminId, createdAt: new Date().toISOString() }
     setStoneSales((prev) => [sale, ...prev])
-    addAuditLog({ action: 'Mencatat penjualan batu', actorId: adminId, detail: `${type} · ${sale.driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${sale.total.toLocaleString('id-ID')} · modal Rp${Number(sale.capitalCost || 0).toLocaleString('id-ID')} · ${vehicles} mobil${extraTruckCost ? ' + biaya PP' : ''}` })
+    addAuditLog({ action: 'Mencatat penjualan batu', actorId: adminId, detail: `${type} · ${sale.driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${sale.total.toLocaleString('id-ID')}` })
     return { ok: true, sale }
   }
 
@@ -665,18 +669,15 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     const date = patch.date || existing.date
     const driverName = String(patch.driverName ?? existing.driverName ?? '').trim()
     const paymentMethod = patch.paymentMethod || existing.paymentMethod
-    const truckCount = Number(patch.truckCount ?? existing.truckCount ?? 1)
-    const extraTruckCost = Boolean(patch.extraTruckCost ?? existing.extraTruckCost ?? false)
-    if (!STONE_TYPES.includes(type) || !date || !driverName || quantity <= 0 || price <= 0 || !Number.isInteger(truckCount) || truckCount < 1 || !['transfer', 'paid'].includes(paymentMethod)) {
+    if (!STONE_TYPES.includes(type) || !date || !driverName || quantity <= 0 || price <= 0 || !['transfer', 'paid'].includes(paymentMethod)) {
       return { ok: false, message: 'Tanggal, jenis batu, sopir, berat, harga per kg, dan pembayaran wajib diisi.' }
     }
     const available = stoneStock.filter((item) => canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
       - stoneSales.filter((item) => item.id !== id && canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.netKg || 0), 0)
       - stoneUses.filter((item) => canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     if (quantity > available) return { ok: false, message: `Stok ${type} tidak cukup. Tersedia ${available.toLocaleString('id-ID')} kg.` }
-    const economics = calculateStoneSaleEconomics({ type, netKg: quantity, pricePerKg: price, truckCount, extraTruckCost })
-    const total = economics.grossSale
-    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, truckCount: economics.truckCount, extraTruckCost, capitalCost: economics.capitalCost, profit: economics.profit, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
+    const total = Math.round(quantity * price)
+    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, truckCount: undefined, extraTruckCost: undefined, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
     setStoneSales((prev) => prev.map((item) => item.id === id ? updated : item))
     addAuditLog({ action: 'Mengubah penjualan batu', actorId: ownerId, detail: `${type} · ${driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${total.toLocaleString('id-ID')}` })
     return { ok: true, sale: updated }

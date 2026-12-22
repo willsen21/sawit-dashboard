@@ -8,6 +8,7 @@ import { parseKgInput } from '../lib/kgUtils'
 import { parseRupiahInput } from '../lib/currencyInput'
 import { calculateFarmHarvest } from '../lib/farmCalculations'
 import { calculateStoneStockCost } from '../lib/stoneCalculations'
+import { reportedPurchaseTotal } from '../lib/purchaseCalculations'
 
 const DataContext = createContext(null)
 
@@ -792,14 +793,23 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
   }
 
   // ---- Supplier ----
-  function addSupplier({ name, contact, kebun }) {
-    const supplier = { id: `s-${Date.now()}`, name, contact, kebun }
+  function addSupplier({ name, contact, kebun, priceAdjustmentPerKg = null }) {
+    const parsedAdjustment = priceAdjustmentPerKg === '' || priceAdjustmentPerKg == null ? null : Number(priceAdjustmentPerKg)
+    const supplier = { id: `s-${Date.now()}`, name: String(name || '').trim(), contact, kebun, priceAdjustmentPerKg: Number.isFinite(parsedAdjustment) ? parsedAdjustment : null }
     setSuppliers((prev) => [...prev, supplier])
     return supplier
   }
 
   function removeSupplier(id) {
     setSuppliers((prev) => prev.filter((s) => s.id !== id))
+  }
+
+  function updateSupplierTariff(id, priceAdjustmentPerKg) {
+    if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat mengubah tarif pemasok.' }
+    const parsed = priceAdjustmentPerKg === '' || priceAdjustmentPerKg == null ? null : Number(priceAdjustmentPerKg)
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) return { ok: false, message: 'Tarif harus berupa angka 0 atau lebih.' }
+    setSuppliers((previous) => previous.map((supplier) => supplier.id === id ? { ...supplier, priceAdjustmentPerKg: parsed } : supplier))
+    return { ok: true }
   }
 
   // ---- Kas harian ----
@@ -979,7 +989,10 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
   function addTransaction(tx) {
     const grossKg = Number(tx.grossKg ?? tx.weightKg) || 0
     const netKg = Number(tx.netKg ?? tx.weightKg) || 0
-    const total = Math.round(netKg * Number(tx.pricePerKg))
+    const isBrondolan = (tx.kind || 'buah') === 'brondolan'
+    const legacyHarminiAdjustment = isBrondolan && String(tx.name || '').toLocaleLowerCase('id-ID').includes('harmini') ? 10 : 0
+    const adjustment = !isBrondolan ? 0 : tx.priceAdjustmentPerKg === null || tx.priceAdjustmentPerKg === undefined || tx.priceAdjustmentPerKg === '' ? legacyHarminiAdjustment : Number(tx.priceAdjustmentPerKg) || 0
+    const total = Math.round(netKg * (Number(tx.pricePerKg) + adjustment))
     const countToday = transactions.filter((item) => item.date === tx.date).length + 1
     const generatedNota = `PB-${tx.date.replaceAll('-', '')}-${String(countToday).padStart(3, '0')}`
     const record = { id: `t-${Date.now()}`, status: 'open', ...tx, grossKg, netKg, weightKg: netKg, total, notaNumber: generatedNota, createdAt: new Date().toISOString() }
@@ -999,7 +1012,9 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
         merged.netKg = Number(merged.netKg ?? merged.weightKg) || 0
         merged.grossKg = Number(merged.grossKg ?? merged.weightKg) || 0
         merged.weightKg = merged.netKg
-        merged.total = Math.round(merged.netKg * Number(merged.pricePerKg))
+        merged.total = (merged.kind || 'buah') === 'brondolan'
+          ? reportedPurchaseTotal(merged, { [merged.supplierId]: suppliers.find((supplier) => supplier.id === merged.supplierId) }, 'brondolan')
+          : Math.round(merged.netKg * Number(merged.pricePerKg))
         return merged
       })
     )
@@ -1007,7 +1022,9 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const updated = { ...transaction, ...patch }
     updated.netKg = Number(updated.netKg ?? updated.weightKg) || 0
     updated.pricePerKg = Number(updated.pricePerKg || 0)
-    updated.total = Math.round(updated.netKg * updated.pricePerKg)
+    updated.total = (updated.kind || 'buah') === 'brondolan'
+      ? reportedPurchaseTotal(updated, { [updated.supplierId]: suppliers.find((supplier) => supplier.id === updated.supplierId) }, 'brondolan')
+      : Math.round(updated.netKg * updated.pricePerKg)
     const after = { date: updated.date, name: updated.name, netKg: updated.netKg, pricePerKg: updated.pricePerKg, total: updated.total }
     addAuditLog({ action: 'Memperbarui transaksi', actorId, transactionId: id, detail: `${transaction.name || 'Pembelian'}: ${transaction.date} · Rp${before.total.toLocaleString('id-ID')} → ${after.date} · Rp${after.total.toLocaleString('id-ID')}`, before, after })
     return { ok: true }
@@ -1225,10 +1242,10 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const todaysTx = transactions.filter((t) => t.date === dateKey && t.status !== 'voided')
     const totalPurchaseUsed = todaysTx.reduce((sum, t) => {
       if (['transfer', 'personal'].includes(t.paymentMethod)) return sum
-      const sellerName = String(t.name || suppliers.find((supplier) => supplier.id === t.supplierId)?.name || '').trim().toLocaleLowerCase('id-ID')
       const netKg = Number(t.netKg ?? t.weightKg ?? 0)
-      const isHarminiBrondolan = (t.kind || 'buah') === 'brondolan' && sellerName.includes('harmini')
-      const total = isHarminiBrondolan ? Math.round(netKg * (Number(t.pricePerKg || 0) + 10)) : Number(t.total)
+      const total = (t.kind || 'buah') === 'brondolan' && Number(t.pricePerKg) > 0
+        ? reportedPurchaseTotal(t, { [t.supplierId]: suppliers.find((supplier) => supplier.id === t.supplierId) }, 'brondolan')
+        : Number(t.total)
       return sum + total
     }, 0)
     const totalStoneCapital = dateKey === STONE_CAPITAL_CORRECTION_DATE
@@ -1264,6 +1281,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     supplierMap,
     addSupplier,
     removeSupplier,
+    updateSupplierTariff,
     transactions,
     addTransaction,
     updateTransaction,

@@ -1,6 +1,6 @@
 import React from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { LayoutGrid, ClipboardList, Users, LogOut, Wallet, PanelLeftClose, PanelLeftOpen, Sun, Moon, ReceiptText, ShieldCheck, CalendarDays, Sprout, Mountain, KeyRound, Droplets } from 'lucide-react'
+import { LayoutGrid, ClipboardList, Users, LogOut, Wallet, PanelLeftClose, PanelLeftOpen, ReceiptText, ShieldCheck, CalendarDays, Sprout, Mountain, KeyRound, Droplets } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { SHOW_FRUIT_PURCHASES } from '../config/features'
 import ChangePasswordModal from './ChangePasswordModal'
@@ -24,7 +24,7 @@ const OWNER_LINKS = [
   { to: '/owner/admin', label: 'Kelola Admin', icon: Users },
 ]
 
-export default function Sidebar({ role, collapsed, onToggle, theme, onToggleTheme }) {
+export default function Sidebar({ role, collapsed, onToggle }) {
   const { currentUser, logout } = useAuth()
   const location = useLocation()
   const [showPasswordModal, setShowPasswordModal] = React.useState(false)
@@ -69,7 +69,6 @@ export default function Sidebar({ role, collapsed, onToggle, theme, onToggleThem
         <div className={`mb-2 ${collapsed ? 'flex justify-center py-2' : 'px-3 py-2'}`} title={currentUser?.name}>
           {collapsed ? <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-500/20 text-xs font-medium text-gold-400">{currentUser?.name?.slice(0, 1)}</span> : <><p className="text-sm text-paper-50">{currentUser?.name}</p><p className="text-xs text-paper-100/45 capitalize">{currentUser?.role}</p></>}
         </div>
-        <button type="button" onClick={onToggleTheme} className={`w-full flex items-center rounded-md py-2.5 text-sm text-paper-100/70 hover:bg-paper-50/5 hover:text-paper-50 transition-colors ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}`} title={theme === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'} aria-label={theme === 'dark' ? 'Gunakan mode terang' : 'Gunakan mode gelap'}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}{!collapsed && (theme === 'dark' ? 'Mode terang' : 'Mode gelap')}</button>
         <button type="button" onClick={() => setShowPasswordModal(true)} className={`w-full flex items-center rounded-md py-2.5 text-sm text-paper-100/70 hover:bg-paper-50/5 hover:text-paper-50 transition-colors ${collapsed ? 'justify-center px-2' : 'gap-3 px-3'}`} title="Ubah kata sandi" aria-label="Ubah kata sandi"><KeyRound size={17} />{!collapsed && 'Ubah kata sandi'}</button>
         <button
           onClick={logout}

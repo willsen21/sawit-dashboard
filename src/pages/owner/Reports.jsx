@@ -200,9 +200,11 @@ export default function Reports() {
   const [editTarget, setEditTarget] = useState(null)
   const [editForm, setEditForm] = useState(null)
   const [editError, setEditError] = useState('')
+  const [pendingEdit, setPendingEdit] = useState(null)
   const [loanEditTarget, setLoanEditTarget] = useState(null)
   const [loanEditForm, setLoanEditForm] = useState(null)
   const [loanEditError, setLoanEditError] = useState('')
+  const [pendingLoanEdit, setPendingLoanEdit] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteError, setDeleteError] = useState('')
   const [showExportOptions, setShowExportOptions] = useState(false)
@@ -394,7 +396,7 @@ export default function Reports() {
     if (grossKg <= 0 || netKg <= 0) return setEditError('Berat kotor dan berat bersih harus lebih dari 0.')
     if (netKg > grossKg) return setEditError('Berat bersih tidak boleh lebih besar dari berat kotor.')
     if (pricePerKg <= 0) return setEditError('Harga per kg harus lebih dari 0.')
-    const result = editTransaction(editTarget.id, {
+    const patch = {
       date: editForm.date,
       name: editForm.name.trim(),
       ...(reportKind === 'buah' ? { cv: editForm.cv } : {}),
@@ -404,8 +406,15 @@ export default function Reports() {
       netKg,
       pricePerKg,
       note: editForm.note.trim(),
-    }, currentUser.id)
+    }
+    setPendingEdit({ transaction: editTarget, patch })
+  }
+
+  function confirmEdit() {
+    if (!pendingEdit) return
+    const result = editTransaction(pendingEdit.transaction.id, pendingEdit.patch, currentUser.id)
     if (!result?.ok) return setEditError(result?.message || 'Perubahan tidak berhasil disimpan.')
+    setPendingEdit(null)
     setEditTarget(null)
     setEditForm(null)
     setEditError('')
@@ -419,10 +428,18 @@ export default function Reports() {
 
   function saveLoanEdit(event) {
     event.preventDefault()
-    const result = editCashLoan(loanEditTarget.id, loanEditForm, currentUser.id)
+    if (!loanEditTarget || !loanEditForm) return
+    setPendingLoanEdit({ loan: loanEditTarget, patch: loanEditForm })
+  }
+
+  function confirmLoanEdit() {
+    if (!pendingLoanEdit) return
+    const result = editCashLoan(pendingLoanEdit.loan.id, pendingLoanEdit.patch, currentUser.id)
     if (!result?.ok) return setLoanEditError(result?.message || 'Perubahan pinjaman gagal disimpan.')
+    setPendingLoanEdit(null)
     setLoanEditTarget(null)
     setLoanEditForm(null)
+    setLoanEditError('')
   }
 
   function confirmDelete() {
@@ -745,7 +762,7 @@ export default function Reports() {
           <div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setPaymentTarget(null)}>Cancel</button><button type="button" className="btn-primary" onClick={confirmPayment}><CheckCircle2 size={16} /> Sudah dibayar</button></div>
         </div>
       </Modal>
-      <Modal open={!!editTarget} onClose={() => { setEditTarget(null); setEditForm(null); setEditError('') }} title="Edit catatan pembelian">
+      <Modal open={!!editTarget && !pendingEdit} onClose={() => { setEditTarget(null); setEditForm(null); setEditError('') }} title="Edit catatan pembelian">
         {editForm && <form onSubmit={saveEdit} className="space-y-4">
           <p className="text-sm text-ink-600">Perubahan hanya dapat disimpan oleh owner. Total akan dihitung ulang dari berat bersih × harga/kg.</p>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -763,11 +780,17 @@ export default function Reports() {
           <div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setEditTarget(null); setEditForm(null); setEditError('') }}>Batal</button><button type="submit" className="btn-primary"><Save size={16} /> Simpan perubahan</button></div>
         </form>}
       </Modal>
-      <Modal open={!!loanEditTarget} onClose={() => { setLoanEditTarget(null); setLoanEditForm(null); setLoanEditError('') }} title="Edit pinjaman kas">
+      <Modal open={!!pendingEdit} onClose={() => setPendingEdit(null)} title="Konfirmasi perubahan pembelian">
+        {pendingEdit && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Periksa perubahan catatan <b>{pendingEdit.transaction.name || '—'}</b>.</p><div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-paper-50 p-4 text-sm"><div><p className="text-xs text-ink-500">Tanggal sebelumnya</p><b>{formatShortDate(pendingEdit.transaction.date)}</b></div><div><p className="text-xs text-ink-500">Tanggal baru</p><b>{formatShortDate(pendingEdit.patch.date)}</b></div><div><p className="text-xs text-ink-500">Nominal sebelumnya</p><b>{formatRupiah(reportedPurchaseTotal(pendingEdit.transaction, supplierMap, reportKind))}</b></div><div><p className="text-xs text-ink-500">Nominal baru</p><b>{formatRupiah(reportedPurchaseTotal({ ...pendingEdit.transaction, ...pendingEdit.patch, total: Math.round(Number(pendingEdit.patch.netKg) * Number(pendingEdit.patch.pricePerKg)) }, supplierMap, reportKind))}</b></div><div className="col-span-2 border-t border-ink-900/10 pt-3"><p className="text-xs text-ink-500">Nama penjual</p><b>{pendingEdit.patch.name}</b></div></div>{editError && <p role="alert" className="text-sm text-red-700">{editError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setPendingEdit(null); setEditError('') }}>Kembali</button><button type="button" className="btn-primary" onClick={confirmEdit}><Save size={16} /> Konfirmasi perubahan</button></div></div>}
+      </Modal>
+      <Modal open={!!loanEditTarget && !pendingLoanEdit} onClose={() => { setLoanEditTarget(null); setLoanEditForm(null); setLoanEditError('') }} title="Edit pinjaman kas">
         {loanEditForm && <form onSubmit={saveLoanEdit} className="space-y-4"><p className="text-sm text-ink-600">Perubahan pinjaman akan langsung tersimpan dan memperbarui saldo kas pada tanggal terkait.</p><div className="grid gap-4 sm:grid-cols-2"><Field label="Tanggal kas dipotong"><input type="date" className="input" value={loanEditForm.date} onChange={(event) => setLoanEditForm({ ...loanEditForm, date: event.target.value })} /></Field><Field label="Nama peminjam"><input className="input" value={loanEditForm.name} onChange={(event) => setLoanEditForm({ ...loanEditForm, name: event.target.value })} /></Field><Field label="Nominal (Rp)"><input type="number" min="1" step="1" className="input" value={loanEditForm.amount} onChange={(event) => setLoanEditForm({ ...loanEditForm, amount: event.target.value })} /></Field><Field label="Alasan / catatan"><input className="input" value={loanEditForm.reason} onChange={(event) => setLoanEditForm({ ...loanEditForm, reason: event.target.value })} /></Field></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setLoanEditTarget(null)}>Batal</button><button type="submit" className="btn-primary"><Save size={16} /> Simpan</button></div></form>}
       </Modal>
+      <Modal open={!!pendingLoanEdit} onClose={() => setPendingLoanEdit(null)} title="Konfirmasi perubahan pinjaman">
+        {pendingLoanEdit && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Periksa perubahan pinjaman <b>{pendingLoanEdit.loan.name}</b>.</p><div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-paper-50 p-4 text-sm"><div><p className="text-xs text-ink-500">Tanggal sebelumnya</p><b>{formatShortDate(pendingLoanEdit.loan.date)}</b></div><div><p className="text-xs text-ink-500">Tanggal baru</p><b>{formatShortDate(pendingLoanEdit.patch.date)}</b></div><div><p className="text-xs text-ink-500">Nominal sebelumnya</p><b>{formatRupiah(pendingLoanEdit.loan.amount)}</b></div><div><p className="text-xs text-ink-500">Nominal baru</p><b>{formatRupiah(parseNumber(pendingLoanEdit.patch.amount))}</b></div><div className="col-span-2 border-t border-ink-900/10 pt-3"><p className="text-xs text-ink-500">Nama peminjam</p><b>{pendingLoanEdit.patch.name}</b></div></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setPendingLoanEdit(null); setLoanEditError('') }}>Kembali</button><button type="button" className="btn-primary" onClick={confirmLoanEdit}><Save size={16} /> Konfirmasi perubahan</button></div></div>}
+      </Modal>
       <Modal open={!!deleteTarget} onClose={() => { setDeleteTarget(null); setDeleteError('') }} title={deleteTarget?.type === 'loan' ? 'Hapus pinjaman kas' : 'Hapus catatan pembelian'}>
-        {deleteTarget && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Yakin menghapus {deleteTarget.type === 'loan' ? 'pinjaman kas' : 'catatan pembelian'} <b>{deleteTarget.record.name || 'ini'}</b> tanggal <b>{formatShortDate(deleteTarget.record.date)}</b>? {deleteTarget.type === 'loan' ? 'Saldo kas akan dihitung ulang.' : 'Catatan akan dibatalkan dan tidak ditampilkan di laporan.'}</p>{deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setDeleteTarget(null)}>Batal</button><button type="button" className="btn-danger" onClick={confirmDelete}><Trash2 size={16} /> Hapus</button></div></div>}
+        {deleteTarget && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Yakin menghapus {deleteTarget.type === 'loan' ? 'pinjaman kas' : 'catatan pembelian'} <b>{deleteTarget.record.name || 'ini'}</b> tanggal <b>{formatShortDate(deleteTarget.record.date)}</b> senilai <b>{formatRupiah(deleteTarget.type === 'loan' ? deleteTarget.record.amount : reportedPurchaseTotal(deleteTarget.record, supplierMap, reportKind))}</b>? {deleteTarget.type === 'loan' ? 'Saldo kas akan dihitung ulang.' : 'Catatan akan dibatalkan dan tidak ditampilkan di laporan.'}</p>{deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setDeleteTarget(null)}>Batal</button><button type="button" className="btn-danger" onClick={confirmDelete}><Trash2 size={16} /> Hapus</button></div></div>}
       </Modal>
       <Modal open={showExportOptions} onClose={() => setShowExportOptions(false)} title="Unduh laporan">
         <div className="space-y-5">

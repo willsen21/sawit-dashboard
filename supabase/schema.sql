@@ -17,7 +17,7 @@ create table if not exists public.app_records (
     'suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans', 'auditLogs',
     'cancellationRequests', 'cashUnlockRequests', 'harvestSchedules',
     'operationalExpenses', 'payrolls', 'privateFarms', 'rubberRecords', 'rubberFactorySales', 'stoneStock', 'stoneSales', 'stoneUses',
-    'pineappleStock', 'pineappleSales'
+    'pineappleStock', 'pineappleSales', 'cashOpeningNotes'
   )),
   record_id text not null,
   data jsonb not null,
@@ -38,7 +38,7 @@ alter table public.app_records
     'suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans', 'auditLogs',
     'cancellationRequests', 'cashUnlockRequests', 'harvestSchedules',
     'operationalExpenses', 'payrolls', 'privateFarms', 'rubberRecords', 'rubberFactorySales',
-    'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales'
+    'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes'
   ));
 
 commit;
@@ -91,7 +91,7 @@ using (
     (select public.current_kebunkas_role()) = 'admin'
     and collection in (
       'suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans',
-      'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales'
+      'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes'
     )
   )
 );

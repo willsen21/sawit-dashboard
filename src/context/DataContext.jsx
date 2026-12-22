@@ -12,9 +12,9 @@ import { calculateStoneStockCost } from '../lib/stoneCalculations'
 const DataContext = createContext(null)
 
 const DEFAULT_INITIAL_CASH = 0
-const COLLECTION_NAMES = ['suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans', 'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'harvestSchedules', 'operationalExpenses', 'payrolls', 'privateFarms', 'rubberRecords', 'rubberFactorySales', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales']
+const COLLECTION_NAMES = ['suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans', 'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'harvestSchedules', 'operationalExpenses', 'payrolls', 'privateFarms', 'rubberRecords', 'rubberFactorySales', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes']
 const CLOUD_DATA_CUTOFF = '2026-10-10'
-const OWNER_REFRESH_COLLECTIONS = ['transactions', 'cashLoans', 'topups', 'dailyCash', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales']
+const OWNER_REFRESH_COLLECTIONS = ['transactions', 'cashLoans', 'topups', 'dailyCash', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes']
 const ADMIN_REFRESH_COLLECTIONS = [...OWNER_REFRESH_COLLECTIONS]
 const STONE_CAPITAL_CORRECTION_DATE = '2026-10-26'
 const STONE_CAPITAL_STALE_CLOSE = 17_936_450
@@ -88,6 +88,7 @@ export function DataProvider({ children }) {
   const [stoneUses, setStoneUses] = useState(() => loadItem('stoneUses', []))
   const [pineappleStock, setPineappleStock] = useState(() => loadItem('pineappleStock', []))
   const [pineappleSales, setPineappleSales] = useState(() => loadItem('pineappleSales', []))
+  const [cashOpeningNotes, setCashOpeningNotes] = useState(() => loadItem('cashOpeningNotes', []))
   const [cloudReady, setCloudReady] = useState(!isSupabaseConfigured)
   const [cloudError, setCloudError] = useState('')
   const cloudBaseline = useRef({})
@@ -99,9 +100,9 @@ export function DataProvider({ children }) {
     topups: setTopups, cashLoans: setCashLoans, auditLogs: setAuditLogs,
     cancellationRequests: setCancellationRequests, cashUnlockRequests: setCashUnlockRequests,
     harvestSchedules: setHarvestSchedules, operationalExpenses: setOperationalExpenses,
-    payrolls: setPayrolls, privateFarms: setPrivateFarms, rubberRecords: setRubberRecords, rubberFactorySales: setRubberFactorySales, stoneStock: setStoneStock, stoneSales: setStoneSales, stoneUses: setStoneUses, pineappleStock: setPineappleStock, pineappleSales: setPineappleSales,
+    payrolls: setPayrolls, privateFarms: setPrivateFarms, rubberRecords: setRubberRecords, rubberFactorySales: setRubberFactorySales, stoneStock: setStoneStock, stoneSales: setStoneSales, stoneUses: setStoneUses, pineappleStock: setPineappleStock, pineappleSales: setPineappleSales, cashOpeningNotes: setCashOpeningNotes,
   }
-  const collectionValues = { suppliers, transactions, dailyCash, topups, cashLoans, auditLogs, cancellationRequests, cashUnlockRequests, harvestSchedules, operationalExpenses, payrolls, privateFarms, rubberRecords, rubberFactorySales, stoneStock, stoneSales, stoneUses, pineappleStock, pineappleSales }
+  const collectionValues = { suppliers, transactions, dailyCash, topups, cashLoans, auditLogs, cancellationRequests, cashUnlockRequests, harvestSchedules, operationalExpenses, payrolls, privateFarms, rubberRecords, rubberFactorySales, stoneStock, stoneSales, stoneUses, pineappleStock, pineappleSales, cashOpeningNotes }
   const collectionValuesRef = useRef(collectionValues)
   collectionValuesRef.current = collectionValues
 
@@ -148,6 +149,7 @@ useLayoutEffect(() => { saveItem('stoneSales', stoneSales) }, [stoneSales])
 useLayoutEffect(() => { saveItem('stoneUses', stoneUses) }, [stoneUses])
 useLayoutEffect(() => { saveItem('pineappleStock', pineappleStock) }, [pineappleStock])
 useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineappleSales])
+useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashOpeningNotes])
 
   useEffect(() => {
     const syncStorageChange = (event) => {
@@ -374,7 +376,7 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     const previous = cloudBaseline.current[collection] || new Map()
     const next = new Map(items.filter((item) => item?.id).map((item) => [String(item.id), item]))
     const changed = [...next.entries()].filter(([id, item]) => JSON.stringify(previous.get(id)) !== JSON.stringify(item))
-    const adminInsertOnlyCollections = ['topups', 'cashLoans', 'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'stoneSales', 'stoneUses', 'pineappleSales']
+    const adminInsertOnlyCollections = ['topups', 'cashLoans', 'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'stoneSales', 'stoneUses', 'pineappleSales', 'cashOpeningNotes']
     const adminInsertOnly = currentUser.role === 'admin' && adminInsertOnlyCollections.includes(collection)
     // RLS permits admins to create these records, while updates/deletes remain owner-managed.
     // Never send a DELETE for admin collections: local filtering or a stale cache must not
@@ -406,10 +408,12 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
           ? 'Pastikan supabase/stone-feature.sql sudah dijalankan di Supabase.'
           : collection === 'pineappleStock' || collection === 'pineappleSales'
             ? 'Pastikan supabase/pineapple-feature.sql sudah dijalankan di Supabase.'
+          : collection === 'cashOpeningNotes'
+            ? 'Pastikan supabase/stage1-cash-lock-security.sql sudah dijalankan di Supabase.'
           : collection === 'rubberRecords'
             ? 'Pastikan supabase/getah-feature.sql sudah dijalankan di Supabase SQL Editor.'
             : 'Periksa koneksi dan aturan akses database Supabase.'
-        const collectionLabel = collection === 'rubberRecords' ? 'catatan Getah' : collection === 'stoneStock' ? 'stok batu' : collection === 'stoneSales' ? 'penjualan batu' : collection === 'stoneUses' ? 'pemakaian batu' : collection === 'pineappleStock' ? 'stok nanas' : collection === 'pineappleSales' ? 'penjualan nanas' : collection
+        const collectionLabel = collection === 'rubberRecords' ? 'catatan Getah' : collection === 'stoneStock' ? 'stok batu' : collection === 'stoneSales' ? 'penjualan batu' : collection === 'stoneUses' ? 'pemakaian batu' : collection === 'pineappleStock' ? 'stok nanas' : collection === 'pineappleSales' ? 'penjualan nanas' : collection === 'cashOpeningNotes' ? 'catatan rekonsiliasi kas' : collection
         cloudSyncErrors.current = { ...cloudSyncErrors.current, [collection]: `Gagal menyimpan ${collectionLabel} ke cloud. ${hint}${detail ? ` Detail: ${detail}` : ''}` }
         setCloudError(Object.values(cloudSyncErrors.current).join(' '))
         if ((cloudRetryAttempts.current[collection] || 0) < 3 && !cloudRetryTimers.current[collection]) {
@@ -449,6 +453,7 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
   useEffect(() => { syncCollectionToCloud('stoneUses', stoneUses) }, [stoneUses, cloudReady, currentUser?.id])
   useEffect(() => { syncCollectionToCloud('pineappleStock', pineappleStock) }, [pineappleStock, cloudReady, currentUser?.id])
   useEffect(() => { syncCollectionToCloud('pineappleSales', pineappleSales) }, [pineappleSales, cloudReady, currentUser?.id])
+  useEffect(() => { syncCollectionToCloud('cashOpeningNotes', cashOpeningNotes) }, [cashOpeningNotes, cloudReady, currentUser?.id])
 
   useEffect(() => {
     if (!cloudReady || currentUser?.role !== 'owner') return
@@ -476,13 +481,15 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     })
   }, [cloudReady, currentUser?.role, stoneStock, dailyCash])
 
-  function addAuditLog({ action, actorId, transactionId = null, detail }) {
+  function addAuditLog({ action, actorId, transactionId = null, detail, before = null, after = null }) {
     setAuditLogs((prev) => [{
       id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       action,
       actorId,
       transactionId,
       detail,
+      before,
+      after,
       createdAt: new Date().toISOString(),
     }, ...prev])
   }
@@ -983,6 +990,8 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
 
   function updateTransaction(id, patch, actorId = 'system') {
     if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat mengubah catatan pembelian.' }
+    const transaction = transactions.find((item) => item.id === id)
+    if (!transaction) return { ok: false, message: 'Catatan tidak ditemukan.' }
     setTransactions((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t
@@ -994,7 +1003,13 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
         return merged
       })
     )
-    addAuditLog({ action: 'Memperbarui transaksi', actorId, transactionId: id, detail: Object.keys(patch).join(', ') })
+    const before = { date: transaction.date, name: transaction.name, netKg: Number(transaction.netKg ?? transaction.weightKg ?? 0), pricePerKg: Number(transaction.pricePerKg || 0), total: Number(transaction.total || 0) }
+    const updated = { ...transaction, ...patch }
+    updated.netKg = Number(updated.netKg ?? updated.weightKg) || 0
+    updated.pricePerKg = Number(updated.pricePerKg || 0)
+    updated.total = Math.round(updated.netKg * updated.pricePerKg)
+    const after = { date: updated.date, name: updated.name, netKg: updated.netKg, pricePerKg: updated.pricePerKg, total: updated.total }
+    addAuditLog({ action: 'Memperbarui transaksi', actorId, transactionId: id, detail: `${transaction.name || 'Pembelian'}: ${transaction.date} · Rp${before.total.toLocaleString('id-ID')} → ${after.date} · Rp${after.total.toLocaleString('id-ID')}`, before, after })
     return { ok: true }
   }
 
@@ -1011,7 +1026,8 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     const transaction = transactions.find((item) => item.id === id)
     if (!transaction || transaction.status === 'voided') return { ok: false, message: 'Catatan tidak ditemukan atau sudah dihapus.' }
     setTransactions((prev) => prev.map((item) => item.id === id ? { ...item, status: 'voided', voidedAt: new Date().toISOString(), voidedBy: actorId } : item))
-    addAuditLog({ action: 'Menghapus catatan pembelian', actorId, transactionId: id, detail: `${transaction.name || 'Pembelian'} · ${transaction.date}` })
+    const amount = Number(transaction.total || 0)
+    addAuditLog({ action: 'Menghapus catatan pembelian', actorId, transactionId: id, detail: `${transaction.name || 'Pembelian'} · ${transaction.date} · Rp${amount.toLocaleString('id-ID')}`, before: { date: transaction.date, name: transaction.name, total: amount }, after: null })
     return { ok: true }
   }
 
@@ -1022,7 +1038,9 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     const amount = Number(patch.amount)
     if (!patch.date || !patch.name?.trim() || !patch.reason?.trim() || !Number.isFinite(amount) || amount <= 0) return { ok: false, message: 'Tanggal, nama, alasan, dan nominal pinjaman harus diisi dengan benar.' }
     setCashLoans((prev) => prev.map((item) => item.id === id ? { ...item, date: patch.date, name: patch.name.trim(), amount, reason: patch.reason.trim(), editedAt: new Date().toISOString(), editedBy: actorId } : item))
-    addAuditLog({ action: 'Mengedit pinjaman kas', actorId, detail: `${loan.name}: Rp${Number(loan.amount).toLocaleString('id-ID')} → ${patch.name.trim()}: Rp${amount.toLocaleString('id-ID')}` })
+    const before = { date: loan.date, name: loan.name, amount: Number(loan.amount) }
+    const after = { date: patch.date, name: patch.name.trim(), amount }
+    addAuditLog({ action: 'Mengedit pinjaman kas', actorId, detail: `${loan.name}: ${loan.date} Rp${Number(loan.amount).toLocaleString('id-ID')} → ${after.name}: ${after.date} Rp${amount.toLocaleString('id-ID')}`, before, after })
     return { ok: true }
   }
 
@@ -1189,6 +1207,16 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
   }
 
   // ---- Ringkasan kas per tanggal ----
+  function addCashOpeningNote({ date, direction, amount, source, note, actorId }) {
+    const parsedAmount = Number(amount)
+    if (!date || !['in', 'out'].includes(direction) || !Number.isFinite(parsedAmount) || parsedAmount <= 0) return { ok: false, message: 'Tanggal, arah, dan nominal catatan wajib diisi.' }
+    if (!String(source || '').trim()) return { ok: false, message: 'Sumber catatan wajib diisi.' }
+    const record = { id: `con-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, direction, amount: parsedAmount, source: String(source).trim(), note: String(note || '').trim(), actorId, createdAt: new Date().toISOString() }
+    setCashOpeningNotes((previous) => [record, ...previous])
+    addAuditLog({ action: 'Mencatat rekonsiliasi kas awal', actorId, detail: `${date}: ${direction === 'in' ? 'pengisian' : 'penarikan'} Rp${parsedAmount.toLocaleString('id-ID')} · ${record.source}${record.note ? ` · ${record.note}` : ''}` })
+    return { ok: true, record }
+  }
+
   function getCashSummary(dateKey) {
     const cash = getDailyCash(dateKey)
     const initialAmount = cash ? cash.initialAmount : DEFAULT_INITIAL_CASH
@@ -1283,6 +1311,7 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     markStoneSalePaid,
     pineappleStock,
     pineappleSales,
+    cashOpeningNotes,
     addPineappleStock,
     addPineappleSale,
     updatePineappleSale,
@@ -1298,6 +1327,7 @@ useLayoutEffect(() => { saveItem('pineappleSales', pineappleSales) }, [pineapple
     topups,
     cashLoans,
     addTopup,
+    addCashOpeningNote,
     addCashLoan,
     editCashLoan,
     deleteCashLoan,

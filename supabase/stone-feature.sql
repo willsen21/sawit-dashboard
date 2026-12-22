@@ -11,7 +11,7 @@ alter table public.app_records
     'suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans', 'auditLogs',
     'cancellationRequests', 'cashUnlockRequests', 'harvestSchedules',
     'operationalExpenses', 'payrolls', 'privateFarms', 'rubberRecords', 'rubberFactorySales',
-    'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales'
+    'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes'
   ));
 
 drop policy if exists "active members read app records" on public.app_records;
@@ -24,7 +24,7 @@ using (
     and collection in (
       'suppliers', 'transactions', 'dailyCash', 'topups', 'cashLoans',
       'auditLogs', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses',
-      'pineappleStock', 'pineappleSales'
+      'pineappleStock', 'pineappleSales', 'cashOpeningNotes'
     )
   )
 );

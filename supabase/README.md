@@ -69,6 +69,10 @@ Untuk proyek cloud yang sudah berjalan:
 
 Jangan pernah menaruh kunci `service_role` di `.env.local`, GitHub, atau source aplikasi browser. Edge Function menggunakan kunci tersebut hanya di sisi server.
 
+## 8. Pengamanan Tahap 1: data owner dan kas tertutup
+
+Setelah versi aplikasi yang sesuai diterbitkan, tinjau lalu jalankan `supabase/stage1-cash-lock-security.sql` satu kali melalui **SQL Editor → New query**. Skrip membatasi pembacaan admin dari log aktivitas owner, membuat edit transaksi hanya oleh owner, dan menolak transaksi baru pada tanggal yang kasnya sudah ditutup. Admin tetap dapat menutup kas terbuka; hanya owner yang dapat membuka kembali kas. Skrip juga mengizinkan catatan rekonsiliasi kas awal; catatan ini menyimpan nominal, arah, sumber, dan keterangan tanpa ikut mengubah saldo. Skrip tidak mengubah atau menghapus baris data.
+
 ## Catatan
 
 - Saat owner pertama kali login, data lama dari localStorage pada perangkat itu digabungkan sekali ke cloud. Baris cloud dengan ID yang sama akan dipertahankan. Lakukan login pertama di perangkat yang menyimpan data lama yang ingin dipindahkan; jangan hapus data browser sebelum proses ini selesai.

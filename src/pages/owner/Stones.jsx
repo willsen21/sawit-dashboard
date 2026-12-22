@@ -10,6 +10,7 @@ import { calculateStoneSaleBatchCosts, getStoneSaleEconomics, STONE_EXTRA_TRUCK_
 import Modal from '../../components/Modal'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
+const PAGE_SIZE = 21
 export default function Stones() {
   const { currentUser } = useAuth()
   const { stoneStock, stoneSales, stoneUses, addStoneStock, updateStoneStock, deleteStoneStock, updateStoneSale, deleteStoneSale, markStoneSalePaid, cloudReady, cloudError } = useData()
@@ -23,6 +24,8 @@ export default function Stones() {
   const [saleToEdit, setSaleToEdit] = useState(null)
   const [saleToDelete, setSaleToDelete] = useState(null)
   const [salesMonth, setSalesMonth] = useState(() => todayKey().slice(0, 7))
+  const [stockPage, setStockPage] = useState(1)
+  const [salesPage, setSalesPage] = useState(1)
   const [saleEditForm, setSaleEditForm] = useState({ date: '', type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', paymentMethod: 'transfer', note: '' })
   const [saleEditError, setSaleEditError] = useState('')
   const totals = (type) => {
@@ -34,6 +37,10 @@ export default function Stones() {
   const rows = useMemo(() => [...stoneSales].sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneSales])
   const stockRows = useMemo(() => [...stoneStock].sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneStock])
   const monthSales = useMemo(() => rows.filter((sale) => sale.date?.slice(0, 7) === salesMonth), [rows, salesMonth])
+  const stockPageCount = Math.max(1, Math.ceil(stockRows.length / PAGE_SIZE))
+  const visibleStockRows = stockRows.slice((stockPage - 1) * PAGE_SIZE, stockPage * PAGE_SIZE)
+  const salesPageCount = Math.max(1, Math.ceil(monthSales.length / PAGE_SIZE))
+  const visibleSalesRows = monthSales.slice((salesPage - 1) * PAGE_SIZE, salesPage * PAGE_SIZE)
   const batchSaleCosts = useMemo(() => calculateStoneSaleBatchCosts(stoneStock, stoneSales, stoneUses), [stoneStock, stoneSales, stoneUses])
   const stoneProfitSummary = useMemo(() => monthSales.reduce((summary, sale) => {
     const canonicalType = canonicalStoneType(sale.type)
@@ -56,6 +63,7 @@ export default function Stones() {
     const date = new Date(`${salesMonth}-01T12:00:00`)
     date.setMonth(date.getMonth() + amount)
     setSalesMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`)
+    setSalesPage(1)
   }
 
   const salesMonthLabel = new Date(`${salesMonth}-01T12:00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
@@ -125,7 +133,8 @@ export default function Stones() {
     <section className="card mb-6 p-5 md:p-6"><div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-gold-400/15 text-gold-700"><PackagePlus size={19} /></span><div><h2 className="font-medium">Tambah stok batu</h2><p className="text-xs text-ink-500">Tanggal, jumlah mobil, dan tanda biaya PP tersimpan pada batch stok ini.</p></div></div><form onSubmit={submit} className="grid gap-4 md:grid-cols-2 lg:grid-cols-4"><div><label className="label" htmlFor="stock-date">Tanggal stok masuk</label><input id="stock-date" className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></div><div><label className="label" htmlFor="stock-type">Jenis batu</label><select id="stock-type" className="input" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>{STONE_TYPES.map((type) => <option key={type}>{type}</option>)}</select></div><div><label className="label" htmlFor="stock-quantity">Jumlah masuk (kg)</label><input id="stock-quantity" className="input" type="text" inputMode="decimal" value={form.quantityKg} onChange={(e) => setForm({ ...form, quantityKg: formatKgInput(e.target.value) })} placeholder="Contoh: 1.500 atau 1.250,5" required /></div><div><label className="label" htmlFor="stock-trucks">Jumlah mobil</label><input id="stock-trucks" className="input" type="number" min="1" step="1" value={form.truckCount} onChange={(e) => setForm({ ...form, truckCount: e.target.value })} required /></div><label className="flex items-start gap-2 rounded-lg border border-ink-900/10 bg-paper-50 p-3 text-sm"><input className="mt-1" type="checkbox" checked={form.extraTruckCost} onChange={(e) => setForm({ ...form, extraTruckCost: e.target.checked })} /><span>Batch ini memakai tambahan PP <b>Rp{STONE_EXTRA_TRUCK_COST.toLocaleString('id-ID')}/mobil</b></span></label><div><label className="label" htmlFor="stock-note">Catatan (opsional)</label><input id="stock-note" className="input" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Asal atau keterangan stok" /></div><div className="md:col-span-2 lg:col-span-4 rounded-lg bg-plantation-50 p-3 text-sm text-plantation-950"><p className="text-xs text-plantation-700">Jika PP dicentang, kg dari batch ini menambah modal penjualan Rp15/kg. Rp500.000/mobil tetap tercatat sebagai biaya batch pada tanggal stok masuk.</p></div><div className="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">{message && <p role="status" className={`text-sm ${message.includes('berhasil') ? 'text-plantation-700' : 'text-red-700'}`}>{message}</p>}<button className="btn-primary ml-auto" type="submit" disabled={!cloudReady}><PackagePlus size={16} /> Tambahkan stok</button></div></form></section>
     <section className="card mb-6 overflow-hidden">
       <div className="flex items-center gap-2 border-b border-ink-900/10 px-5 py-4"><Scale size={17} className="text-plantation-700"/><div><h2 className="font-medium">Riwayat stok masuk</h2><p className="mt-1 text-xs text-ink-500">Daftar penambahan persediaan per jenis batu.</p></div></div>
-      <div className="table-scroll"><table className="compact-table w-full min-w-[760px] border-collapse"><thead><tr><th className="table-head">Tanggal stok masuk</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Stok masuk</th><th className="table-head text-right">Mobil</th><th className="table-head">Biaya PP Rp500.000</th><th className="table-head">Catatan</th><th className="table-head">Aksi</th></tr></thead><tbody>{stockRows.length ? stockRows.map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell text-right">{row.truckCount || '—'}</td><td className="table-cell">{row.extraTruckCost ? 'Ya' : 'Tidak'}</td><td className="table-cell">{row.note || '—'}</td><td className="table-cell"><div className="flex gap-1"><button type="button" className="btn-ghost !px-2 !py-1.5" disabled={!cloudReady} onClick={() => openStockEdit(row)} title="Edit stok"><Pencil size={15} /></button><button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" disabled={!cloudReady} onClick={() => setStockToDelete(row)} title="Hapus stok"><Trash2 size={15} /></button></div></td></tr>) : <tr><td colSpan="7" className="table-cell py-10 text-center text-ink-500">Belum ada stok batu yang dicatat.</td></tr>}</tbody></table></div>
+      <div className="table-scroll"><table className="compact-table w-full min-w-[760px] border-collapse"><thead><tr><th className="table-head">Tanggal stok masuk</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Stok masuk</th><th className="table-head text-right">Mobil</th><th className="table-head">Biaya PP Rp500.000</th><th className="table-head">Catatan</th><th className="table-head">Aksi</th></tr></thead><tbody>{stockRows.length ? visibleStockRows.map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell text-right">{row.truckCount || '—'}</td><td className="table-cell">{row.extraTruckCost ? 'Ya' : 'Tidak'}</td><td className="table-cell">{row.note || '—'}</td><td className="table-cell"><div className="flex gap-1"><button type="button" className="btn-ghost !px-2 !py-1.5" disabled={!cloudReady} onClick={() => openStockEdit(row)} title="Edit stok"><Pencil size={15} /></button><button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" disabled={!cloudReady} onClick={() => setStockToDelete(row)} title="Hapus stok"><Trash2 size={15} /></button></div></td></tr>) : <tr><td colSpan="7" className="table-cell py-10 text-center text-ink-500">Belum ada stok batu yang dicatat.</td></tr>}</tbody></table></div>
+      {stockRows.length > PAGE_SIZE && <TablePagination page={stockPage} pages={stockPageCount} onChange={setStockPage} />}
     </section>
     <section className="card mb-6 overflow-hidden"><div className="border-b border-ink-900/10 px-5 py-4"><h2 className="font-medium">Pemakaian batu untuk kantor</h2><p className="mt-1 text-xs text-ink-500">Riwayat pemakaian yang dicatat admin dan pengurangannya dari persediaan.</p></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Jumlah digunakan</th><th className="table-head">Catatan</th></tr></thead><tbody>{stoneUses.length ? [...stoneUses].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell">{row.note || '—'}</td></tr>) : <tr><td colSpan="4" className="table-cell py-10 text-center text-ink-500">Belum ada pemakaian batu kantor.</td></tr>}</tbody></table></div></section>
     <section className="card overflow-hidden">
@@ -140,7 +149,7 @@ export default function Stones() {
         <StoneMetric label="Batu Split · modal total" value={`Rp${stoneProfitSummary.split.capital.toLocaleString('id-ID')}`} />
         <StoneMetric label="Batu Split · keuntungan aktual" value={`Rp${stoneProfitSummary.split.profit.toLocaleString('id-ID')}`} highlight />
       </div>
-      <div className="table-scroll"><table className="compact-table w-full min-w-[1350px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head">Stok PP terpakai</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthSales.length ? monthSales.map((row) => {
+      <div className="table-scroll"><table className="compact-table w-full min-w-[1350px] border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head">Stok PP terpakai</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th><th className="table-head text-right">Keuntungan</th><th className="table-head">Catatan owner</th><th className="table-head">Aksi</th></tr></thead><tbody>{visibleSalesRows.length ? visibleSalesRows.map((row) => {
         const isPaid = row.paymentStatus === 'paid' || row.paymentMethod === 'paid'
         const isTransfer = row.paymentMethod === 'transfer'
         const batchCost = batchSaleCosts.get(row.id)
@@ -162,6 +171,7 @@ export default function Stones() {
           <td className="table-cell"><div className="flex flex-wrap items-center gap-1">{isTransfer && !isPaid && <button type="button" className="btn-ghost !px-2 !py-1.5 text-xs" disabled={!cloudReady} onClick={() => setSaleToConfirm(row)}><CheckCircle2 size={14} /> Lunas</button>}{isPaid && <span className="px-1 text-xs text-ink-500">Selesai</span>}<button type="button" className="btn-ghost !px-2 !py-1.5" disabled={!cloudReady} onClick={() => openSaleEdit(row)} title="Edit penjualan"><Pencil size={15} /></button><button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 disabled:opacity-40" disabled={!cloudReady} onClick={() => setSaleToDelete(row)} title="Hapus penjualan"><Trash2 size={15} /></button></div></td>
         </tr>
       }) : <tr><td colSpan="12" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>
+      {monthSales.length > PAGE_SIZE && <TablePagination page={salesPage} pages={salesPageCount} onChange={setSalesPage} />}
     </section>
     <Modal open={Boolean(saleToConfirm)} onClose={() => setSaleToConfirm(null)} title="Konfirmasi pelunasan">
       {saleToConfirm && <div className="space-y-4"><p className="text-sm text-ink-700">Pastikan transfer untuk catatan berikut sudah diterima sebelum menandai lunas.</p><div className="rounded-lg bg-plantation-50 p-4 text-sm"><p><b>{canonicalStoneType(saleToConfirm.type)}</b> · {saleToConfirm.driverName}</p><p className="mt-1">{formatShortDate(saleToConfirm.date)} · {number(saleToConfirm.netKg)} kg</p></div><div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setSaleToConfirm(null)}>Batal</button><button type="button" className="btn-primary" onClick={confirmPaid}><CheckCircle2 size={16} /> Ya, tandai lunas</button></div></div>}
@@ -205,4 +215,14 @@ function StoneMetric({ label, value, highlight = false }) {
     <p className={`text-xs ${highlight ? 'text-white/65' : 'text-ink-500'}`}>{label}</p>
     <p className="mt-1 font-display text-xl">{value}</p>
   </article>
+}
+
+function TablePagination({ page, pages, onChange }) {
+  return <nav className="pagination-bar" aria-label="Halaman tabel">
+    <span className="text-xs text-ink-500">Halaman <b className="text-ink-700">{page}</b> dari {pages} · maksimal {PAGE_SIZE} baris</span>
+    <div className="flex items-center gap-2">
+      <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs disabled:opacity-40" disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button>
+      <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs disabled:opacity-40" disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button>
+    </div>
+  </nav>
 }

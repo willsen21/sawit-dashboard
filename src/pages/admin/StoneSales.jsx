@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Mountain, PackageCheck, Plus, ClipboardList } from 'lucide-react'
+import { Mountain, PackageCheck, Plus, ClipboardList, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useData } from '../../context/DataContext'
 import { formatShortDate, todayKey } from '../../lib/dateUtils'
@@ -8,6 +8,7 @@ import { formatKgInput } from '../../lib/kgUtils'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
+const PAGE_SIZE = 21
 
 export default function StoneSales() {
   const { currentUser } = useAuth()
@@ -15,6 +16,9 @@ export default function StoneSales() {
   const [form, setForm] = useState({ date: todayKey(), type: STONE_TYPES[0], driverName: '', netKg: '', pricePerKg: '', paymentMethod: 'transfer' })
   const [useForm, setUseForm] = useState({ date: todayKey(), type: STONE_TYPES[0], quantityKg: '', note: '' })
   const [message, setMessage] = useState('')
+  const [salesMonth, setSalesMonth] = useState(() => todayKey().slice(0, 7))
+  const [salesPage, setSalesPage] = useState(1)
+  const [usesPage, setUsesPage] = useState(1)
   const totalsFor = (type) => {
     const added = stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     const sold = stoneSales.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.netKg || 0), 0)
@@ -23,7 +27,21 @@ export default function StoneSales() {
   }
   const availableFor = (type) => totalsFor(type).available
   const rows = useMemo(() => [...stoneSales].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneSales])
+  const monthRows = useMemo(() => rows.filter((sale) => sale.date?.slice(0, 7) === salesMonth), [rows, salesMonth])
+  const useRows = useMemo(() => [...stoneUses].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [stoneUses])
+  const salesPages = Math.max(1, Math.ceil(monthRows.length / PAGE_SIZE))
+  const visibleSalesRows = monthRows.slice((salesPage - 1) * PAGE_SIZE, salesPage * PAGE_SIZE)
+  const usesPages = Math.max(1, Math.ceil(useRows.length / PAGE_SIZE))
+  const visibleUseRows = useRows.slice((usesPage - 1) * PAGE_SIZE, usesPage * PAGE_SIZE)
+  const salesMonthLabel = new Date(`${salesMonth}-01T12:00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
   const saleTotal = Math.round((Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0) * parseRupiahInput(form.pricePerKg))
+
+  function shiftSalesMonth(amount) {
+    const date = new Date(`${salesMonth}-01T12:00:00`)
+    date.setMonth(date.getMonth() + amount)
+    setSalesMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`)
+    setSalesPage(1)
+  }
 
   function submit(event) {
     event.preventDefault()
@@ -65,7 +83,17 @@ export default function StoneSales() {
         <div className="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">{message && <p role="status" className={`text-sm ${message.includes('tersimpan') ? 'text-plantation-700' : 'text-red-700'}`}>{message}</p>}<button className="btn-primary ml-auto" type="submit" disabled={!cloudReady}><Plus size={16} /> Simpan pemakaian</button></div>
       </form>
     </section>
-    <section className="card mb-6 overflow-hidden"><div className="border-b border-ink-900/10 px-5 py-4"><h2 className="font-medium">Riwayat pemakaian batu kantor</h2><p className="mt-1 text-xs text-ink-500">Catatan pemakaian mengurangi stok tersedia.</p></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Jumlah digunakan</th><th className="table-head">Catatan</th></tr></thead><tbody>{stoneUses.length ? [...stoneUses].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell">{row.note || '—'}</td></tr>) : <tr><td colSpan="4" className="table-cell py-10 text-center text-ink-500">Belum ada pemakaian batu kantor.</td></tr>}</tbody></table></div></section>
-    <section className="card overflow-hidden"><div className="border-b border-ink-900/10 px-5 py-4"><h2 className="font-medium">Riwayat penjualan batu</h2><p className="mt-1 text-xs text-ink-500">Status transfer dapat dikonfirmasi owner dari halaman Stok Batu.</p></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th></tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell"><span className="rounded-full bg-plantation-50 px-2.5 py-1 text-xs font-medium text-plantation-800">{canonicalStoneType(row.type)}</span></td><td className="table-cell">{row.driverName}</td><td className="table-cell text-right font-medium">{number(row.netKg)} kg</td><td className="table-cell text-right">Rp{Number(row.pricePerKg || 0).toLocaleString('id-ID')}</td><td className="table-cell text-right font-medium">Rp{Number(row.total || (Number(row.netKg || 0) * Number(row.pricePerKg || 0))).toLocaleString('id-ID')}</td><td className="table-cell">{row.paymentMethod === 'transfer' ? 'Transfer' : row.paymentMethod === 'paid' ? 'Sudah dibayar' : '—'}</td><td className="table-cell">{row.paymentStatus === 'paid' || row.paymentMethod === 'paid' ? <span className="rounded-full bg-plantation-700/10 px-2.5 py-1 text-xs font-medium text-plantation-800">Lunas</span> : row.paymentMethod === 'transfer' ? <span className="rounded-full bg-gold-400/20 px-2.5 py-1 text-xs font-medium text-gold-700">Menunggu owner</span> : '—'}</td></tr>) : <tr><td colSpan="8" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu.</td></tr>}</tbody></table></div></section>
+    <section className="card mb-6 overflow-hidden"><div className="border-b border-ink-900/10 px-5 py-4"><h2 className="font-medium">Riwayat pemakaian batu kantor</h2><p className="mt-1 text-xs text-ink-500">Catatan pemakaian mengurangi stok tersedia.</p></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head text-right">Jumlah digunakan</th><th className="table-head">Catatan</th></tr></thead><tbody>{visibleUseRows.length ? visibleUseRows.map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell">{canonicalStoneType(row.type)}</td><td className="table-cell text-right font-medium">{number(row.quantityKg)} kg</td><td className="table-cell">{row.note || '—'}</td></tr>) : <tr><td colSpan="4" className="table-cell py-10 text-center text-ink-500">Belum ada pemakaian batu kantor.</td></tr>}</tbody></table></div>{useRows.length > PAGE_SIZE && <TablePagination page={usesPage} pages={usesPages} onChange={setUsesPage} />}</section>
+    <section className="card overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-900/10 px-5 py-4"><div><h2 className="font-medium">Riwayat penjualan batu</h2><p className="mt-1 text-xs text-ink-500">Status transfer dapat dikonfirmasi owner dari halaman Stok Batu.</p></div><div className="flex items-center gap-2"><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={17} /></button><span className="min-w-36 text-center font-medium capitalize text-plantation-950">{salesMonthLabel}</span><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftSalesMonth(1)} aria-label="Bulan berikutnya"><ChevronRight size={17} /></button></div></div><div className="table-scroll"><table className="compact-table w-full border-collapse"><thead><tr><th className="table-head">Tanggal</th><th className="table-head">Jenis batu</th><th className="table-head">Nama sopir</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Harga/kg</th><th className="table-head text-right">Total jual</th><th className="table-head">Pembayaran</th><th className="table-head">Status</th></tr></thead><tbody>{visibleSalesRows.length ? visibleSalesRows.map((row) => <tr key={row.id}><td className="table-cell">{formatShortDate(row.date)}</td><td className="table-cell"><span className="rounded-full bg-plantation-50 px-2.5 py-1 text-xs font-medium text-plantation-800">{canonicalStoneType(row.type)}</span></td><td className="table-cell">{row.driverName}</td><td className="table-cell text-right font-medium">{number(row.netKg)} kg</td><td className="table-cell text-right">Rp{Number(row.pricePerKg || 0).toLocaleString('id-ID')}</td><td className="table-cell text-right font-medium">Rp{Number(row.total || (Number(row.netKg || 0) * Number(row.pricePerKg || 0))).toLocaleString('id-ID')}</td><td className="table-cell">{row.paymentMethod === 'transfer' ? 'Transfer' : row.paymentMethod === 'paid' ? 'Sudah dibayar' : '—'}</td><td className="table-cell">{row.paymentStatus === 'paid' || row.paymentMethod === 'paid' ? <span className="rounded-full bg-plantation-700/10 px-2.5 py-1 text-xs font-medium text-plantation-800">Lunas</span> : row.paymentMethod === 'transfer' ? <span className="rounded-full bg-gold-400/20 px-2.5 py-1 text-xs font-medium text-gold-700">Menunggu owner</span> : '—'}</td></tr>) : <tr><td colSpan="8" className="table-cell py-12 text-center text-ink-500">Belum ada penjualan batu pada bulan {salesMonthLabel}.</td></tr>}</tbody></table></div>{monthRows.length > PAGE_SIZE && <TablePagination page={salesPage} pages={salesPages} onChange={setSalesPage} />}</section>
   </main>
+}
+
+function TablePagination({ page, pages, onChange }) {
+  return <nav className="pagination-bar" aria-label="Halaman tabel">
+    <span className="text-xs text-ink-500">Halaman <b className="text-ink-700">{page}</b> dari {pages} · maksimal {PAGE_SIZE} baris</span>
+    <div className="flex items-center gap-2">
+      <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs disabled:opacity-40" disabled={page <= 1} onClick={() => onChange(page - 1)}>Sebelumnya</button>
+      <button type="button" className="btn-ghost !px-3 !py-1.5 text-xs disabled:opacity-40" disabled={page >= pages} onClick={() => onChange(page + 1)}>Berikutnya</button>
+    </div>
+  </nav>
 }

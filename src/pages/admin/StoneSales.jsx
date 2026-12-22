@@ -6,7 +6,6 @@ import { formatShortDate, todayKey } from '../../lib/dateUtils'
 import { STONE_TYPES, canonicalStoneType } from '../../lib/stoneUtils'
 import { formatKgInput } from '../../lib/kgUtils'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
-import { calculateStoneSaleBatchCosts, getStoneSaleEconomics } from '../../lib/stoneCalculations'
 
 const number = (value) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 })
 
@@ -25,9 +24,6 @@ export default function StoneSales() {
   const availableFor = (type) => totalsFor(type).available
   const rows = useMemo(() => [...stoneSales].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), [stoneSales])
   const saleTotal = Math.round((Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0) * parseRupiahInput(form.pricePerKg))
-  const previewSale = { id: 'stone-sale-preview', ...form, netKg: Number(String(form.netKg).replaceAll('.', '').replace(',', '.')) || 0, pricePerKg: parseRupiahInput(form.pricePerKg), createdAt: new Date().toISOString() }
-  const previewBatchCost = calculateStoneSaleBatchCosts(stoneStock, [...stoneSales, previewSale], stoneUses).get(previewSale.id)
-  const saleEconomics = getStoneSaleEconomics(previewSale, previewBatchCost)
 
   function submit(event) {
     event.preventDefault()
@@ -56,7 +52,7 @@ export default function StoneSales() {
         <div><label className="label" htmlFor="stone-weight">Berat bersih (kg)</label><input id="stone-weight" className="input" type="text" inputMode="decimal" value={form.netKg} onChange={(e) => setForm({ ...form, netKg: formatKgInput(e.target.value) })} placeholder="Contoh: 1.250 atau 1.250,5" required /></div>
         <div><label className="label" htmlFor="stone-price">Harga jual aktual per kg (Rp)</label><input id="stone-price" className="input" type="text" inputMode="numeric" value={form.pricePerKg} onChange={(e) => setForm({ ...form, pricePerKg: formatRupiahInput(e.target.value) })} placeholder={form.type.startsWith('Batu Split') ? 'Harga normal 425; isi 410 bila diskon' : 'Masukkan harga jual aktual'} required /><p className="mt-1 text-xs text-ink-500">Harga yang diisi menjadi dasar total penjualan. Total: Rp{saleTotal.toLocaleString('id-ID')}</p></div>
         <div><label className="label" htmlFor="stone-payment">Pembayaran</label><select id="stone-payment" className="input" value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}><option value="transfer">Transfer — menunggu konfirmasi owner</option><option value="paid">Sudah dibayar — lunas</option></select></div>
-        <div className="md:col-span-2 lg:col-span-4 rounded-lg bg-plantation-50 p-3 text-sm text-plantation-950"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Penjualan kotor</span><b>Rp{saleEconomics.grossSale.toLocaleString('id-ID')}</b><span>Modal sesuai batch stok keluar</span><b>{saleEconomics.capitalCost == null ? 'Belum dapat dihitung dari rincian stok' : `Rp${saleEconomics.capitalCost.toLocaleString('id-ID')}`}</b></div><p className="mt-2 text-xs text-plantation-700">Biaya modal dan tanda PP dicatat owner saat stok masuk. Penjualan memakai batch stok tertua lebih dulu.</p></div>
+        <div className="md:col-span-2 lg:col-span-4 rounded-lg bg-plantation-50 p-3 text-sm text-plantation-950"><div className="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Penjualan kotor</span><b>Rp{saleTotal.toLocaleString('id-ID')}</b></div></div>
         <div className="md:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-3">{message && <p role="status" className={`text-sm ${message.includes('tersimpan') ? 'text-plantation-700' : 'text-red-700'}`}>{message}</p>}<button className="btn-primary ml-auto" type="submit" disabled={!cloudReady}><Plus size={16} /> Simpan penjualan</button></div>
       </form>
     </section>

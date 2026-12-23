@@ -656,7 +656,7 @@ export default function Rubber() {
   return <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Owner workspace</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Ruang kerja pemilik</p>
         <h1 className="mt-1 font-display text-3xl text-plantation-950">{activeSection === 'rubber' ? 'Getah' : 'Sawit'}</h1>
         <p className="mt-2 max-w-2xl text-sm text-ink-500">{activeSection === 'rubber' ? 'Catat berat tiap karung, penjualan pabrik, dan pembagian hasil getah.' : 'Catat hasil buah sawit, pengeluaran, upah pengurus, dan pembagian hasil sawit.'}</p>
       </div>

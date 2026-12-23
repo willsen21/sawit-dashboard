@@ -128,7 +128,7 @@ export default function Operations() {
   })
 
   return <div className="max-w-6xl mx-auto px-4 md:px-8 py-6 md:py-10">
-    <header className="operations-hero mb-6"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Owner workspace</p><h1 className="text-2xl font-display mt-1">Operasional Kebun</h1><p className="mt-1 text-sm text-ink-500">Rencanakan panen, kendalikan biaya, dan pantau pembayaran pekerja.</p></div><div className="operations-next"><CalendarDays size={17} /><div><p className="text-xs text-ink-500">Panen terdekat</p><p className="text-sm font-semibold text-plantation-900">{overview.nextHarvest ? `${formatShortDate(overview.nextHarvest.date)} · ${overview.nextHarvest.block}` : 'Belum dijadwalkan'}</p></div></div></header>
+    <header className="operations-hero mb-6"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Ruang kerja pemilik</p><h1 className="text-2xl font-display mt-1">Operasional Kebun</h1><p className="mt-1 text-sm text-ink-500">Rencanakan panen, kendalikan biaya, dan pantau pembayaran pekerja.</p></div><div className="operations-next"><CalendarDays size={17} /><div><p className="text-xs text-ink-500">Panen terdekat</p><p className="text-sm font-semibold text-plantation-900">{overview.nextHarvest ? `${formatShortDate(overview.nextHarvest.date)} · ${overview.nextHarvest.block}` : 'Belum dijadwalkan'}</p></div></div></header>
 
     <div className="grid gap-4 sm:grid-cols-3 mb-6">
       <StatCard label="Biaya bulan ini" value={formatRupiah(overview.expenseTotal)} icon={<Wallet size={17} />} tone="gold" delay={0} />

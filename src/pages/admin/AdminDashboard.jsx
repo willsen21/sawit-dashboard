@@ -5,6 +5,8 @@ import { useData } from '../../context/DataContext'
 import { addDays, formatRupiah, formatShortDate, todayKey, toDateKey } from '../../lib/dateUtils'
 import Modal from '../../components/Modal'
 import DashboardScene from '../../components/DashboardScene'
+import { Link } from 'react-router-dom'
+import { reportedPurchaseTotal, reportedPurchasePrice } from '../../lib/purchaseCalculations'
 
 const parseAmount = (value) => Number(String(value || '').replaceAll('.', '').replace(',', '.')) || 0
 const formatNumericInput = (value) => {
@@ -15,8 +17,8 @@ const formatNumericInput = (value) => {
 }
 
 export default function AdminDashboard() {
-  const { currentUser } = useAuth()
-  const { lockDay, addTopup, addCashOpeningNote, cashOpeningNotes, requestCashInitialEdit, cancellationRequests, requestCashUnlock, cashUnlockRequests, getCashSummary, DEFAULT_INITIAL_CASH, cloudReady } = useData()
+  const { currentUser, admins = [] } = useAuth()
+  const { lockDay, addTopup, addCashOpeningNote, cashOpeningNotes, requestCashInitialEdit, cancellationRequests, requestCashUnlock, cashUnlockRequests, getCashSummary, DEFAULT_INITIAL_CASH, cloudReady, transactions = [], dailyCash = [], supplierMap = {} } = useData()
   const date = todayKey()
   const summary = getCashSummary(date)
   const previousDate = toDateKey(addDays(new Date(`${date}T12:00:00`), -1))
@@ -24,6 +26,12 @@ export default function AdminDashboard() {
   const openingRecorded = cashOpeningNotes.filter((item) => item.date === date).reduce((total, item) => total + (item.direction === 'in' ? 1 : -1) * Number(item.amount || 0), 0)
   const openingDifference = summary.exists && previousSummary.exists ? summary.initialAmount - previousSummary.remaining - openingRecorded : null
   const todayOpeningNotes = cashOpeningNotes.filter((item) => item.date === date)
+  const todayTransactions = transactions.filter((item) => item.date === date && item.status !== 'voided')
+  const todayNetKg = todayTransactions.reduce((sum, item) => sum + Number(item.netKg ?? item.weightKg ?? 0), 0)
+  const todayGrossTotal = todayTransactions.reduce((sum, item) => sum + reportedPurchaseTotal(item, supplierMap, item.kind || 'buah'), 0)
+  const latestTransactions = [...todayTransactions].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 10)
+  const closure = dailyCash.find((item) => item.date === date && item.status === 'locked')
+  const closerName = admins.find((item) => item.id === closure?.closedBy)?.name || (closure?.closedBy === currentUser?.id ? currentUser?.name : '') || 'Tidak dicatat'
   const isLocked = summary.status === 'locked'
   const [showInitialCash, setShowInitialCash] = useState(false)
   const [showCashEdit, setShowCashEdit] = useState(false)
@@ -148,23 +156,25 @@ export default function AdminDashboard() {
   }
 
   return <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 md:py-9">
-    <section className="dashboard-hero relative mb-6 overflow-hidden rounded-[1.75rem] bg-plantation-950 px-5 py-6 text-white shadow-soft sm:px-8 sm:py-8">
+    <section className="dashboard-hero relative mb-6 overflow-hidden rounded-[1.75rem] bg-plantation-950 px-5 py-4 text-white shadow-soft sm:px-8 sm:py-5">
       <DashboardScene />
-      <div className="relative z-10 flex flex-wrap items-end justify-between gap-6 pb-12 sm:pb-14">
+      <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80"><CalendarDays size={14} className="text-gold-300" />{formatShortDate(date)}</span>
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[.2em] text-gold-300">Ruang operasional admin</p>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[.2em] text-gold-300">Ruang operasional admin</p>
           <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">Kas hari ini</h1>
           <p className="mt-2 text-sm text-white/65">Selamat bertugas, {currentUser.name}. Kelola saldo dan penutupan kas harian.</p>
         </div>
         <div className="relative flex flex-wrap items-center gap-3">
-          <div className="min-w-40 rounded-xl border border-white/15 bg-white/[0.08] px-4 py-3 backdrop-blur-sm"><p className="text-xs text-white/60">Status kas</p><p className="mt-1 flex items-center gap-2 text-sm font-semibold text-white">{isLocked ? <CheckCircle2 size={16} className="text-emerald-300" /> : <span className="h-2 w-2 rounded-full bg-gold-300 shadow-[0_0_10px_rgba(252,211,77,.8)]" />}{isLocked ? 'Sudah ditutup' : summary.exists ? 'Kas aktif' : 'Belum diatur'}</p><p className="mt-1 text-xs text-white/55">Sisa {formatRupiah(summary.remaining)}</p></div>
+          <div className="min-w-40 rounded-xl border border-white/15 bg-white/[0.08] px-4 py-3 backdrop-blur-sm"><p className="text-xs text-white/75">Status kas</p><p className="mt-1 flex items-center gap-2 text-sm font-semibold text-white">{isLocked ? <CheckCircle2 size={16} className="text-emerald-300" /> : <span className="h-2 w-2 rounded-full bg-gold-300 shadow-[0_0_10px_rgba(252,211,77,.8)]" />}{isLocked ? 'Sudah ditutup' : summary.exists ? 'Kas aktif' : 'Belum diatur'}</p></div>
           {summary.exists && <button disabled={isLocked && hasPendingUnlock} onClick={() => (isLocked ? setShowUnlockRequest(true) : openCloseCash())} className={isLocked ? 'inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/15 disabled:opacity-50' : 'inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold-400 px-4 py-2.5 text-sm font-semibold text-plantation-950 shadow-sm transition hover:-translate-y-0.5 hover:bg-gold-300'}>{isLocked ? <Unlock size={16} /> : <Lock size={16} />}{isLocked ? (hasPendingUnlock ? 'Menunggu owner' : 'Ajukan buka kas') : 'Tutup kas harian'}</button>}
         </div>
       </div>
     </section>
     {isLocked && <div className="mb-6 rounded-md border border-gold-500/30 bg-gold-400/10 px-4 py-3 text-sm text-plantation-900">Kas hari ini sudah ditutup. Transaksi baru dan penghapusan transaksi tidak tersedia sampai kas dibuka kembali.</div>}
     {latestUnlockRequest && <div className={`mb-6 rounded-xl border px-4 py-3 text-sm ${latestUnlockRequest.status === 'pending' ? 'border-gold-500/30 bg-gold-400/10 text-plantation-900' : latestUnlockRequest.status === 'approved' ? 'border-plantation-700/20 bg-plantation-700/5 text-plantation-900' : 'border-red-200 bg-red-50 text-red-800'}`}><strong>Permintaan buka kas: {latestUnlockRequest.status === 'pending' ? 'Menunggu' : latestUnlockRequest.status === 'approved' ? 'Disetujui' : 'Ditolak'}</strong><span className="ml-2">Alasan: {latestUnlockRequest.reason || 'Tidak dicatat'}</span>{latestUnlockRequest.decisionReason && <span className="ml-2">· Catatan owner: {latestUnlockRequest.decisionReason}</span>}</div>}
+    {isLocked && closure && <section className="mb-6 grid gap-3 rounded-xl border border-plantation-900/10 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"><div><p className="text-xs text-ink-500">Waktu ditutup</p><p className="mt-1 text-sm font-semibold text-plantation-950">{closure.closedAt ? new Date(closure.closedAt).toLocaleString('id-ID') : 'Tidak dicatat'}</p></div><div><p className="text-xs text-ink-500">Ditutup oleh</p><p className="mt-1 text-sm font-semibold text-plantation-950">{closerName}</p></div><div><p className="text-xs text-ink-500">Uang fisik</p><p className="mt-1 text-sm font-semibold text-plantation-950">{closure.countedCash == null ? 'Tidak dicatat' : formatRupiah(closure.countedCash)}</p></div><div><p className="text-xs text-ink-500">Selisih</p><p className={`mt-1 text-sm font-semibold ${Number(closure.cashDifference) < 0 ? 'text-red-700' : 'text-plantation-950'}`}>{closure.cashDifference == null ? 'Tidak dicatat' : `${Number(closure.cashDifference) < 0 ? '−' : Number(closure.cashDifference) > 0 ? '+' : ''}${formatRupiah(Math.abs(Number(closure.cashDifference)))}`}</p></div></section>}
+    <section className="card mb-6 p-4 sm:p-5"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-lg text-plantation-950">Ringkasan pembelian hari ini</h2><p className="mt-1 text-xs text-ink-500">Transaksi aktif tanggal {formatShortDate(date)}</p></div><Link to="/admin/pembelian/brondolan" className="btn-ghost !min-h-9 !px-3 !py-2 text-xs">Buka Riwayat Pembelian</Link></div><div className="grid grid-cols-2 gap-3 lg:grid-cols-3"><CashStat label="Berat bersih" value={`${todayNetKg.toLocaleString('id-ID')} kg`} loading={!cloudReady} /><CashStat label="Jumlah transaksi" value={todayTransactions.length.toLocaleString('id-ID')} loading={!cloudReady} /><CashStat label="Rata-rata harga/kg" value={todayNetKg ? formatRupiah(Math.round(todayGrossTotal / todayNetKg)) : formatRupiah(0)} loading={!cloudReady} /></div><div className="mt-5"><h3 className="mb-2 text-sm font-semibold text-ink-800">Maksimal 10 transaksi terakhir</h3>{latestTransactions.length ? <div className="divide-y divide-ink-900/10">{latestTransactions.map((item) => <article key={item.id} className="grid gap-1 py-3 text-sm sm:grid-cols-[4rem_1fr_auto] sm:items-center"><span className="text-xs text-ink-500">{item.time || 'Tidak dicatat'}</span><div className="min-w-0"><p className="truncate font-medium text-ink-800">{item.name || supplierMap[item.supplierId]?.name || 'Tidak dicatat'}</p><p className="text-xs text-ink-500">{Number(item.netKg ?? item.weightKg ?? 0).toLocaleString('id-ID')} kg · {formatRupiah(reportedPurchasePrice(item, supplierMap, item.kind || 'buah'))}/kg · {item.paymentMethod === 'transfer' ? 'Transfer' : item.paymentMethod === 'personal' ? 'Talangan pribadi' : item.paymentMethod === 'cash' ? 'Kas Kebun' : 'Tidak dicatat'}</p></div><strong className="text-plantation-900">{formatRupiah(reportedPurchaseTotal(item, supplierMap, item.kind || 'buah'))}</strong></article>)}</div> : <p className="rounded-lg bg-paper-100 px-4 py-7 text-center text-sm text-ink-500">Belum ada transaksi hari ini.</p>}</div></section>
     {!summary.exists && pendingCashEdit && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-500/30 bg-gold-400/10 px-4 py-3 text-sm text-plantation-900"><span>Pengajuan kas awal sebelumnya masih tercatat menunggu. Jika belum diproses, admin bisa mengirim pengajuan baru.</span><button type="button" className="btn-ghost !px-3 !py-2 text-xs" onClick={() => setShowInitialCash(true)}>Ajukan ulang kas awal</button></div>}
     <section className="cash-summary card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5"><div className="flex items-center gap-3 text-plantation-900"><span className="cash-summary-icon"><Wallet size={17} /></span><div><h2 className="text-sm font-medium text-ink-700">Ringkasan dana operasional</h2><p className="text-xs text-ink-500 mt-0.5">Pembelian via kas dan pinjaman mengurangi saldo; modal stok batu dihitung terpisah.</p></div></div>{!isLocked && <div className="flex flex-wrap gap-2">{summary.exists ? <><button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={openCashEdit}><Wallet size={14} />{pendingCashEdit ? 'Ajukan ulang kas awal' : 'Ajukan ubah kas awal'}</button><button className="btn-gold !py-1.5 !px-3 text-xs" onClick={() => setShowTopup(true)}><Plus size={14} /> Tambah kas</button></> : pendingCashEdit ? <button type="button" className="btn-primary !py-1.5 !px-3 text-xs" onClick={() => setShowInitialCash(true)}><ShieldCheck size={14} /> Ajukan ulang kas awal</button> : <button type="button" className="btn-primary !py-1.5 !px-3 text-xs" onClick={() => setShowInitialCash(true)}><ShieldCheck size={14} /> Ajukan kas awal</button>}</div>}</div>

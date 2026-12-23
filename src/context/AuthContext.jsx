@@ -4,6 +4,7 @@ import { loadItem, saveItem } from '../lib/storage'
 import { SEED_USERS } from '../lib/seed'
 
 const AuthContext = createContext(null)
+const displayName = (value) => String(value || '').trim().replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase('id-ID'))
 
 export function AuthProvider({ children }) {
   const [users, setUsers] = useState(() => loadItem('users', SEED_USERS))
@@ -28,16 +29,16 @@ export function AuthProvider({ children }) {
         if (mounted) setCurrentUser(null)
         return
       }
-      if (mounted) setCurrentUser({ id: data.id, name: data.display_name, role: data.role, active: data.active, email: authUser.email })
+      if (mounted) setCurrentUser({ id: data.id, name: displayName(data.display_name), role: data.role, active: data.active, email: authUser.email })
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => loadProfile(session?.user || null))
-      .catch((error) => console.error('Gagal memuat sesi Supabase:', error))
+      .catch(() => { if (mounted) setCurrentUser(null) })
       .finally(() => { if (mounted) setAuthReady(true) })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setAuthReady(false)
       queueMicrotask(() => {
-        loadProfile(session?.user || null).finally(() => { if (mounted) setAuthReady(true) })
+        loadProfile(session?.user || null).catch(() => { if (mounted) setCurrentUser(null) }).finally(() => { if (mounted) setAuthReady(true) })
       })
     })
     return () => { mounted = false; subscription.unsubscribe() }
@@ -57,8 +58,7 @@ export function AuthProvider({ children }) {
     let active = true
     supabase.from('profiles').select('id, display_name, email, role, active').eq('role', 'admin')
       .then(({ data, error }) => {
-        if (error) console.error('Gagal memuat daftar admin:', error)
-        else if (active) setUsers(data.map((profile) => ({ id: profile.id, name: profile.display_name, username: profile.display_name, email: profile.email, role: profile.role, active: profile.active })))
+        if (!error && active) setUsers(data.map((profile) => ({ id: profile.id, name: displayName(profile.display_name), username: profile.display_name, email: profile.email, role: profile.role, active: profile.active })))
       })
     return () => { active = false }
   }, [currentUser])
@@ -83,7 +83,7 @@ export function AuthProvider({ children }) {
         await supabase.auth.signOut()
         return { ok: false, message: 'Akun belum diatur atau dinonaktifkan. Hubungi owner.' }
       }
-      const user = { id: profile.id, name: profile.display_name, role: profile.role, active: profile.active, email: sessionData.user.email }
+      const user = { id: profile.id, name: displayName(profile.display_name), role: profile.role, active: profile.active, email: sessionData.user.email }
       setCurrentUser(user)
       return { ok: true, user }
     }
@@ -92,8 +92,9 @@ export function AuthProvider({ children }) {
     const found = users.find((user) => user.username.toLowerCase() === identifier.trim().toLowerCase() && user.password === password)
     if (!found) return { ok: false, message: 'Username atau kata sandi salah.' }
     if (!found.active) return { ok: false, message: 'Akun ini sudah dinonaktifkan. Hubungi owner.' }
-    setCurrentUser(found)
-    return { ok: true, user: found }
+    const user = { ...found, name: displayName(found.name) }
+    setCurrentUser(user)
+    return { ok: true, user }
   }
 
   async function changePassword(currentPassword, newPassword) {

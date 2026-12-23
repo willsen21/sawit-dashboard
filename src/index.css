@@ -380,6 +380,10 @@
   .modal-panel { max-height: calc(100dvh - 1.5rem); overflow-y: auto; }
 }
 
+@media (max-width: 767px) {
+  .dashboard-scene { display: none; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .card:hover { border-color: rgb(58 107 88 / .16); box-shadow: 0 2px 4px rgb(15 36 27 / .04), 0 12px 30px rgb(15 36 27 / .055); }
   .input:hover:not(:focus) { border-color: rgb(15 36 27 / .24); }

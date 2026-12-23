@@ -75,11 +75,11 @@ export default function Login() {
 
   return <main className="login-page min-h-screen bg-paper-50 md:grid md:grid-cols-[1.05fr_.95fr]">
     <section className="login-visual relative hidden min-h-screen overflow-hidden bg-plantation-950 p-10 text-white md:flex md:flex-col md:justify-between lg:p-14">
-      <img src="https://images.unsplash.com/photo-1672385896578-470b10319a67?auto=format&fit=crop&w=1600&q=85" alt="Hamparan kebun sawit" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+      <img src="https://images.unsplash.com/photo-1672385896578-470b10319a67?auto=format&fit=crop&w=960&q=65&fm=webp" alt="Hamparan kebun sawit" className="absolute inset-0 h-full w-full object-cover opacity-40" />
       <div className="absolute inset-0 bg-[linear-gradient(145deg,rgba(9,34,26,.42),rgba(9,34,26,.88))]" />
       <div className="relative flex items-center gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-gold-300 backdrop-blur"><Leaf size={22} /></span>
-        <div><p className="font-display text-xl">Kebun Kas</p><p className="mt-0.5 text-[11px] tracking-[.18em] text-white/55">SAWIT MANAGEMENT</p></div>
+        <div><p className="font-display text-xl">Kebun Kas</p><p className="mt-0.5 text-[11px] tracking-[.18em] text-white/75">MANAJEMEN SAWIT</p></div>
       </div>
       <div className="relative max-w-xl py-12">
         <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80 backdrop-blur"><SparkleMark /> Catat rapi, kelola pasti</span>
@@ -100,7 +100,7 @@ export default function Login() {
       <div className="login-panel relative w-full max-w-md">
         <div className="mb-8 flex items-center gap-3 md:hidden">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-plantation-950 text-gold-300 shadow-sm"><Leaf size={22} /></span>
-          <div><p className="font-display text-xl text-plantation-950">Kebun Kas</p><p className="text-[10px] tracking-[.16em] text-ink-400">SAWIT MANAGEMENT</p></div>
+          <div><p className="font-display text-xl text-plantation-950">Kebun Kas</p><p className="text-[10px] tracking-[.16em] text-ink-600">MANAJEMEN SAWIT</p></div>
         </div>
 
         <div className="mb-7">
@@ -130,7 +130,7 @@ export default function Login() {
 
           {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm leading-5 text-red-800"><CircleAlert size={17} className="mt-0.5 shrink-0" />{error}</p>}
 
-          <button type="submit" className="login-submit mt-6 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl bg-plantation-950 px-4 font-semibold text-white shadow-[0_8px_18px_rgba(17,45,35,.16)] transition hover:-translate-y-0.5 hover:bg-plantation-800 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-plantation-700 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-75" disabled={isSubmitting || !username.trim() || !password}>
+          <button type="submit" className={`login-submit mt-6 flex h-[3.25rem] w-full items-center justify-center gap-2 rounded-xl px-4 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-plantation-700 focus-visible:ring-offset-2 ${username.trim() && password && !isSubmitting ? 'bg-plantation-950 text-white shadow-[0_8px_18px_rgba(17,45,35,.16)] hover:-translate-y-0.5 hover:bg-plantation-800 hover:shadow-lg' : 'cursor-not-allowed bg-ink-200 text-ink-500'} disabled:cursor-wait`} disabled={isSubmitting || !username.trim() || !password}>
             {isSubmitting ? <><LoaderCircle size={18} className="animate-spin" />Memeriksa akun...</> : <>Masuk ke dashboard <ArrowRight size={18} /></>}
           </button>
           <div className="mt-5 flex items-center justify-center gap-2 text-xs text-ink-400"><ShieldCheck size={14} className="text-plantation-700" />{cloudMode ? 'Akun Anda tersimpan dengan aman' : 'Akses ruang kerja Kebun Kas'}</div>
@@ -147,6 +147,7 @@ export default function Login() {
             </form>
           </details>
         </form>
+        {cloudMode && <p className="mt-4 text-center text-sm text-ink-600">Admin: hubungi owner untuk reset kata sandi.</p>}
         <p className="mt-6 text-center text-[11px] text-ink-400">Dengan masuk, Anda menggunakan akun resmi Kebun Kas.</p>
       </div>
     </section>

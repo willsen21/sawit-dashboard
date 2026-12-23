@@ -90,9 +90,9 @@ export default function OwnerDashboard() {
     }
   }
   return <div className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-9">
-    <section className="dashboard-hero relative mb-6 overflow-hidden rounded-[1.75rem] bg-plantation-950 px-5 py-7 text-white shadow-soft sm:px-8 sm:py-9 lg:px-10">
+    <section className="dashboard-hero relative mb-6 overflow-hidden rounded-[1.75rem] bg-plantation-950 px-5 py-5 text-white shadow-soft sm:px-8 sm:py-6 lg:px-10">
       <DashboardScene />
-      <div className="relative z-10 grid gap-8 pb-12 sm:pb-14 lg:grid-cols-[1fr_auto] lg:items-end">
+      <div className="relative z-10 grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80"><CalendarDays size={14} className="text-gold-300" />{formatShortDate(today)}</span>
           <p className="mt-5 text-xs font-semibold uppercase tracking-[.2em] text-gold-300">Ringkasan pemilik</p>
@@ -113,7 +113,7 @@ export default function OwnerDashboard() {
     </section>
 
     <div className="mb-3 flex items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-gold-700">Performa pembelian</p><h2 className="mt-1 font-display text-xl text-plantation-950">Angka penting</h2></div><span className="hidden text-xs text-ink-400 sm:inline">Pilih kartu untuk melihat rinciannya</span></div>
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
       <StatCard icon={<Leaf size={17} />} label={`${SHOW_FRUIT_PURCHASES ? 'Pembelian' : 'Brondolan'} bersih hari ini`} numericValue={stats.today.reduce((total, item) => total + Number(item.netKg ?? item.weightKg ?? 0), 0)} formatValue={kgText} delay={0} loading={!cloudReady} sub="Lihat transaksi hari ini" onClick={() => navigate('/owner/pembelian/hari-ini')} />
       <StatCard icon={<ArrowUpRight size={17} />} label={`${SHOW_FRUIT_PURCHASES ? 'Pembelian' : 'Brondolan'} bersih minggu ini`} numericValue={stats.week.reduce((total, item) => total + Number(item.netKg ?? item.weightKg ?? 0), 0)} formatValue={kgText} delay={100} loading={!cloudReady} sub="Lihat transaksi minggu ini" onClick={() => navigate('/owner/pembelian/minggu-ini')} />
       <StatCard icon={<CalendarDays size={17} />} label={`${SHOW_FRUIT_PURCHASES ? 'Pembelian' : 'Brondolan'} bersih bulan ini`} numericValue={stats.month.reduce((total, item) => total + Number(item.netKg ?? item.weightKg ?? 0), 0)} formatValue={kgText} delay={200} loading={!cloudReady} sub="Lihat transaksi bulan ini" onClick={() => navigate('/owner/pembelian/bulan-ini')} />
@@ -121,7 +121,7 @@ export default function OwnerDashboard() {
     </div>
     {cashOpeningNotes.length > 0 && <section className="card mb-6 p-4"><h2 className="text-sm font-semibold text-plantation-950">Catatan pengisian/penarikan kas awal</h2><div className="mt-3 space-y-2">{cashOpeningNotes.slice(0, 5).map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-3 rounded-lg bg-paper-50 px-3 py-2 text-xs text-ink-600"><span>{formatShortDate(item.date)} · {item.direction === 'in' ? 'Pengisian' : 'Penarikan'} · {item.source}{item.note ? ` · ${item.note}` : ''}</span><b>{item.direction === 'in' ? '+' : '−'}{formatRupiah(item.amount)}</b></div>)}</div></section>}
     <section className="card mb-6 p-5 md:p-6">
-      <div className="mb-4 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-400/15 text-gold-700"><NotebookPen size={19} /></span><div><h2 className="font-medium text-plantation-950">Notes kecil</h2><p className="text-xs text-ink-500">Kirim pengingat singkat; tiap catatan tampil sendiri dan bisa dihapus.</p></div></div>
+      <div className="mb-4 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-400/15 text-gold-700"><NotebookPen size={19} /></span><div><h2 className="font-medium text-plantation-950">Catatan</h2><p className="text-xs text-ink-500">Kirim pengingat singkat; tiap catatan tampil sendiri dan bisa dihapus.</p></div></div>
       <form onSubmit={sendReminder} className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1"><label className="label" htmlFor="owner-reminder">Tulis catatan</label><input id="owner-reminder" className="input" value={reminderDraft} onChange={(event) => { setReminderDraft(event.target.value); setReminderMessage('') }} placeholder="Contoh: ingat hubungi pemasok besok" maxLength={240} /></div>
         <button type="submit" className="btn-primary shrink-0" disabled={!reminderDraft.trim()}><Send size={16} /> Kirim</button>

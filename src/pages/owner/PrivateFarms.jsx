@@ -489,7 +489,7 @@ export default function PrivateFarms() {
 
   return <main className="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-10">
     <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Owner workspace</p><h1 className="mt-1 font-display text-3xl text-plantation-950">Kebun</h1><p className="mt-2 max-w-xl text-sm text-ink-500">Kelola lahan, catat panen, pemakaian hasil, dan pembagian upah pengurus.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Ruang kerja pemilik</p><h1 className="mt-1 font-display text-3xl text-plantation-950">Kebun</h1><p className="mt-2 max-w-xl text-sm text-ink-500">Kelola lahan, catat panen, pemakaian hasil, dan pembagian upah pengurus.</p></div>
       <button className="btn-primary" onClick={openFarmForm}><Plus size={17} /> Tambah lahan</button>
     </header>
     <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

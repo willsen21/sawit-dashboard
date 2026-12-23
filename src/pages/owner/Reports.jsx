@@ -19,6 +19,7 @@ import { PAGE_SIZE, Pagination } from './PurchaseDetails'
 import StatCard from '../../components/StatCard'
 import { reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
+import { formatKgInput, numberToInput } from '../../lib/kgUtils'
 import { cashOutCategory } from '../../lib/cashOut'
 
 const CVS = ['Sinar Mandiri', 'Jaya Agung']
@@ -379,9 +380,9 @@ export default function Reports() {
       cv: transaction.cv || CVS[0],
       paymentStatus: transaction.paymentStatus || 'paid',
       paymentMethod: transaction.paymentMethod || 'cash',
-      grossKg: String(transaction.grossKg ?? transaction.weightKg ?? ''),
-      netKg: String(transaction.netKg ?? transaction.weightKg ?? ''),
-      pricePerKg: String(transaction.pricePerKg ?? ''),
+      grossKg: numberToInput(Number(transaction.grossKg ?? transaction.weightKg ?? 0)),
+      netKg: numberToInput(Number(transaction.netKg ?? transaction.weightKg ?? 0)),
+      pricePerKg: numberToInput(Number(transaction.pricePerKg ?? 0)),
       note: transaction.note || '',
     })
     setEditError('')
@@ -770,9 +771,9 @@ export default function Reports() {
             {reportKind === 'buah' && <Field label="CV"><select className="input" value={editForm.cv} onChange={(event) => setEditForm({ ...editForm, cv: event.target.value })}><option value="">Belum dipilih</option>{CVS.map((cv) => <option key={cv}>{cv}</option>)}</select></Field>}
             <Field label="Status pembayaran"><select className="input" value={editForm.paymentStatus} onChange={(event) => setEditForm({ ...editForm, paymentStatus: event.target.value })}><option value="paid">Sudah bayar</option><option value="unpaid">Belum bayar</option></select></Field>
             <Field label="Metode pembayaran"><select className="input" value={editForm.paymentMethod} onChange={(event) => setEditForm({ ...editForm, paymentMethod: event.target.value })}><option value="cash">Kas Kebun</option><option value="transfer">Transfer</option><option value="personal">Talangan pribadi</option></select></Field>
-            <Field label="Berat kotor (kg)"><input type="number" min="0" step="0.01" className="input" value={editForm.grossKg} onChange={(event) => setEditForm({ ...editForm, grossKg: event.target.value })} /></Field>
-            <Field label="Berat bersih (kg)"><input type="number" min="0" step="0.01" className="input" value={editForm.netKg} onChange={(event) => setEditForm({ ...editForm, netKg: event.target.value })} /></Field>
-            <Field label="Harga per kg bersih (Rp)"><input type="number" min="0" step="1" className="input" value={editForm.pricePerKg} onChange={(event) => setEditForm({ ...editForm, pricePerKg: event.target.value })} /></Field>
+            <Field label="Berat kotor (kg)"><input type="text" inputMode="decimal" className="input" value={editForm.grossKg} onChange={(event) => setEditForm({ ...editForm, grossKg: formatKgInput(event.target.value) })} /></Field>
+            <Field label="Berat bersih (kg)"><input type="text" inputMode="decimal" className="input" value={editForm.netKg} onChange={(event) => setEditForm({ ...editForm, netKg: formatKgInput(event.target.value) })} /></Field>
+            <Field label="Harga per kg bersih (Rp)"><input type="text" inputMode="decimal" className="input" value={editForm.pricePerKg} onChange={(event) => setEditForm({ ...editForm, pricePerKg: formatKgInput(event.target.value) })} /></Field>
             <Field label="Catatan"><input className="input" value={editForm.note} onChange={(event) => setEditForm({ ...editForm, note: event.target.value })} /></Field>
           </div>
           {editError && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{editError}</p>}

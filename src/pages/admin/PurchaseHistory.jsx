@@ -90,7 +90,7 @@ export default function PurchaseHistory() {
   }
 
   const hasPendingCancellation = (id) => cancellationRequests.some((request) => request.transactionId === id && request.status === 'pending')
-  const showAction = currentUser?.role === 'owner' && !isLocked
+  const showAction = !isLocked
   const columnCount = 10 + (dateFrom !== dateTo ? 1 : 0) + (kind === 'buah' ? 1 : 0) + (showAction ? 1 : 0)
 
   return <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8 md:py-10">
@@ -123,7 +123,7 @@ export default function PurchaseHistory() {
           <th className="table-head">Jam</th>
           {kind === 'buah' && <th className="table-head">CV</th>}
           <th className="table-head">Nama penjual</th><th className="table-head">Status</th><th className="table-head">Metode pembayaran</th><th className="table-head">Berat kotor</th><th className="table-head">Berat bersih</th><th className="table-head">Harga/kg</th><th className="table-head">Total</th><th className="table-head">Catatan</th>
-          {showAction && <th className="table-head"><span className="sr-only">Aksi</span></th>}
+          {showAction && <th className="table-head sticky right-0"><span className="sr-only">Aksi</span></th>}
         </tr></thead>
         <tbody>{rows.length === 0 ? <tr><td colSpan={columnCount} className="table-cell py-12 text-center text-ink-500">Tidak ada pembelian sesuai filter.</td></tr> : visibleRows.map((item, index) => <tr key={item.id} className={item.status === 'voided' ? 'bg-red-50/40' : ''}>
           <td className="table-cell text-ink-500">{(page - 1) * TABLE_PAGE_SIZE + index + 1}</td>
@@ -138,7 +138,7 @@ export default function PurchaseHistory() {
           <td className="table-cell">{formatRupiah(reportedPurchasePrice(item, supplierMap, kind))}</td>
           <td className="table-cell font-medium">{formatRupiah(reportedPurchaseTotal(item, supplierMap, kind))}</td>
           <td className="table-cell">{item.note || 'Tidak dicatat'}</td>
-          {showAction && <td className="table-cell">{item.status === 'voided' ? <span className="text-xs text-red-700">Dibatalkan</span> : hasPendingCancellation(item.id) ? <span className="text-xs text-gold-600">Menunggu owner</span> : <button type="button" disabled={getCashSummary(item.date).status === 'locked'} onClick={() => setCancellationTarget(item)} className="rounded-md p-1.5 text-ink-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40" title={getCashSummary(item.date).status === 'locked' ? 'Kas tanggal ini ditutup' : 'Ajukan pembatalan'}><FileX2 size={16} /></button>}</td>}
+          {showAction && <td className="table-cell sticky right-0 bg-white">{item.status === 'voided' ? <span className="text-xs text-red-700">Dibatalkan</span> : hasPendingCancellation(item.id) ? <span className="text-xs text-gold-600">Menunggu owner</span> : <button type="button" disabled={getCashSummary(item.date).status === 'locked'} onClick={() => setCancellationTarget(item)} className="rounded-md p-1.5 text-ink-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40" title={getCashSummary(item.date).status === 'locked' ? 'Kas tanggal ini ditutup' : 'Ajukan pembatalan'}><FileX2 size={16} /></button>}</td>}
         </tr>)}</tbody>
       </table></div>
       <TablePagination page={page} pages={pageCount} onChange={setPage} pageSize={TABLE_PAGE_SIZE} />

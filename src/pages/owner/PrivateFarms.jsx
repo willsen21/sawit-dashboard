@@ -9,7 +9,7 @@ import FarmShareFields from '../../components/FarmShareFields'
 const money = (value) => formatRupiah(Number(value) || 0)
 const parseNumeric = (value) => Number(String(value || '').replaceAll('.', '').replace(',', '.')) || 0
 const formatNumericInput = (value) => {
-  const raw = String(value).replace(/[^0-9,]/g, '')
+  const raw = (typeof value === 'number' ? String(value).replace('.', ',') : String(value)).replace(/[^0-9,]/g, '')
   const [whole, ...decimalParts] = raw.split(',')
   const grouped = (whole || '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   return decimalParts.length ? `${grouped},${decimalParts.join('').slice(0, 2)}` : grouped

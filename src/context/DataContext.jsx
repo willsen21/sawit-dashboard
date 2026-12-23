@@ -689,7 +689,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       - stoneUses.filter((item) => canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     if (quantity > available) return { ok: false, message: `Stok ${type} tidak cukup. Tersedia ${available.toLocaleString('id-ID')} kg.` }
     const total = Math.round(quantity * price)
-    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, truckCount: undefined, extraTruckCost: undefined, paymentMethod, paymentStatus: paymentMethod === 'transfer' ? 'pending' : paymentStatus, note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
+    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, truckCount: undefined, extraTruckCost: undefined, paymentMethod, paymentStatus: paymentMethod !== 'transfer' ? paymentStatus : existing.paymentMethod === 'transfer' ? existing.paymentStatus || 'pending' : 'pending', note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
     setStoneSales((prev) => prev.map((item) => item.id === id ? updated : item))
     addAuditLog({ action: 'Mengubah penjualan batu', actorId: ownerId, detail: `${type} · ${driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${total.toLocaleString('id-ID')}` })
     return { ok: true, sale: updated }

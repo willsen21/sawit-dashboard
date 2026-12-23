@@ -8,6 +8,11 @@ export function formatKgInput(value) {
   return fraction === null ? grouped : `${grouped},${fraction}`
 }
 
+// Angka tersimpan memakai titik desimal (1692.5), sedangkan kolom isian memakai koma (1.692,5).
+export function numberToInput(value) {
+  return formatKgInput(typeof value === 'number' ? String(value).replace('.', ',') : value)
+}
+
 export function parseKgInput(value) {
   return Number(String(value ?? '').replaceAll('.', '').replace(',', '.')) || 0
 }

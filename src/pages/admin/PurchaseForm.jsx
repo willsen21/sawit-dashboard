@@ -7,6 +7,7 @@ import { useLocation } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import TablePagination from '../../components/TablePagination'
 import { calculateBrondolanNetKg, reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
+import { numberToInput } from '../../lib/kgUtils'
 import { CASH_OUT_CATEGORIES } from '../../lib/cashOut'
 
 const CVS = ['Sinar Mandiri', 'Jaya Agung']
@@ -34,7 +35,7 @@ export default function PurchaseForm() {
   const pendingCashSetup = cancellationRequests.some((request) => request.kind === 'cashInitialEdit' && request.date === date && request.status === 'pending')
   const supplierMap = Object.fromEntries(suppliers.map((supplier) => [supplier.id, supplier]))
   const latestPrice = transactions.filter((item) => (item.kind || 'buah') === kind && Number(item.pricePerKg) > 0 && item.status !== 'voided').sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time || '').localeCompare(String(b.time || ''))).slice(-1)[0]?.pricePerKg
-  const [form, setForm] = useState({ name: '', supplierId: '', cv: CVS[0], paymentStatus: 'paid', paymentMethod: 'cash', grossKg: '', deductionPercent: '0', netKg: '', pricePerKg: latestPrice ? formatNumericInput(String(latestPrice)) : '', priceAdjustmentPerKg: null, note: '' })
+  const [form, setForm] = useState({ name: '', supplierId: '', cv: CVS[0], paymentStatus: 'paid', paymentMethod: 'cash', grossKg: '', deductionPercent: '0', netKg: '', pricePerKg: latestPrice ? numberToInput(Number(latestPrice)) : '', priceAdjustmentPerKg: null, note: '' })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [showUnlockRequest, setShowUnlockRequest] = useState(false)
@@ -66,7 +67,7 @@ export default function PurchaseForm() {
   const visibleDailyEntries = dailyEntries.slice((dailyPage - 1) * TABLE_PAGE_SIZE, dailyPage * TABLE_PAGE_SIZE)
 
   useEffect(() => {
-    if (latestPrice && !form.pricePerKg) setForm((current) => current.pricePerKg ? current : { ...current, pricePerKg: formatNumericInput(String(latestPrice)) })
+    if (latestPrice && !form.pricePerKg) setForm((current) => current.pricePerKg ? current : { ...current, pricePerKg: numberToInput(Number(latestPrice)) })
   }, [latestPrice, form.pricePerKg])
 
   useEffect(() => {
@@ -108,7 +109,7 @@ export default function PurchaseForm() {
   }
 
   function openCloseCash() {
-    setCountedCashInput(formatNumericInput(String(Math.max(0, summary.remaining))))
+    setCountedCashInput(numberToInput(Math.max(0, summary.remaining)))
     setCloseCashError('')
     setShowCloseCash(true)
   }
@@ -141,6 +142,7 @@ export default function PurchaseForm() {
     const amount = isPurchaseAdvance ? loanPurchaseTotal : parseAmount(loanForm.amount)
     if (!loanForm.name.trim()) return setLoanError('Nama wajib diisi.')
     if (!loanForm.relatedDate) return setLoanError('Tanggal kejadian wajib diisi.')
+    if (isPurchaseAdvance && getCashSummary(loanForm.relatedDate).status === 'locked') return setLoanError(`Kas tanggal ${formatShortDate(loanForm.relatedDate)} sudah ditutup, jadi pembelian tidak bisa dicatat di tanggal itu. Pilih tanggal tersebut di halaman ini, lalu ajukan buka kas ke owner. Belum ada catatan yang disimpan.`)
     if (isPurchaseAdvance && grossKg <= 0) return setLoanError('Berat kotor harus lebih dari 0.')
     if (isPurchaseAdvance && (netKg <= 0 || netKg > grossKg)) return setLoanError('Berat bersih harus lebih dari 0 dan tidak boleh melebihi berat kotor.')
     if (isPurchaseAdvance && pricePerKg <= 0) return setLoanError('Harga per kg bersih harus lebih dari 0.')
@@ -178,15 +180,15 @@ export default function PurchaseForm() {
     {success && <div role="status" className="mb-5 flex w-full items-center gap-3 rounded-lg border border-plantation-700/25 bg-plantation-700/10 px-4 py-3 text-sm text-plantation-900"><CheckCircle2 size={19} className="shrink-0 text-plantation-700" /><span className="font-medium">{success}</span></div>}
     {loanSuccess && <div role="status" className="mb-5 rounded-lg border border-plantation-700/25 bg-plantation-700/10 px-4 py-3 text-sm text-plantation-900">{loanSuccess}</div>}
     <div className="mb-5 flex items-center gap-3 rounded-lg border border-plantation-900/10 bg-white px-4 py-3 shadow-soft"><span className="cash-summary-icon !h-8 !w-8"><Wallet size={15} /></span><div className="flex-1"><p className="text-xs text-ink-500">Kas tersedia untuk transaksi</p><p className="font-display text-lg text-plantation-900">{formatRupiah(summary.remaining)}</p></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${isLocked ? 'bg-gold-400/15 text-gold-600' : 'bg-plantation-700/10 text-plantation-700'}`}>{isLocked ? 'Kas ditutup' : 'Kas terbuka'}</span></div>
-    {(isLocked && !externalPayment) && <div className="mb-4 rounded-lg border border-gold-500/30 bg-gold-400/10 p-4 text-sm text-plantation-900"><CircleAlert size={18} className="mr-2 inline -mt-0.5" />Kas tanggal {formatShortDate(date)} sedang ditutup.{pendingUnlock ? <p className="mt-2 font-medium">Permintaan buka kas sudah dikirim dan menunggu persetujuan owner.</p> : <button type="button" onClick={() => { setUnlockReason(''); setUnlockError(''); setShowUnlockRequest(true) }} className="btn-ghost mt-3 !px-3 !py-2 text-xs">Ajukan buka kas tanggal ini</button>}</div>}
+    {isLocked && <div className="mb-4 rounded-lg border border-gold-500/30 bg-gold-400/10 p-4 text-sm text-plantation-900"><CircleAlert size={18} className="mr-2 inline -mt-0.5" />Kas tanggal {formatShortDate(date)} sedang ditutup.{pendingUnlock ? <p className="mt-2 font-medium">Permintaan buka kas sudah dikirim dan menunggu persetujuan owner.</p> : <button type="button" onClick={() => { setUnlockReason(''); setUnlockError(''); setShowUnlockRequest(true) }} className="btn-ghost mt-3 !px-3 !py-2 text-xs">Ajukan buka kas tanggal ini</button>}</div>}
     {(!summary.exists && !externalPayment) && <div className="mb-4 rounded-lg border border-gold-500/30 bg-gold-400/10 p-4 text-sm text-plantation-900"><CircleAlert size={18} className="mr-2 inline -mt-0.5" />Kas awal untuk {formatShortDate(date)} belum diatur. {pendingCashSetup ? <p className="mt-2 font-medium">Permintaan kas awal sudah dikirim dan menunggu persetujuan owner.</p> : <button type="button" onClick={() => { setCashSetupForm({ amount: '', reason: '' }); setCashSetupError(''); setShowCashSetupRequest(true) }} className="btn-ghost mt-3 !px-3 !py-2 text-xs">Ajukan kas awal ke owner</button>}</div>}
     <form onSubmit={savePurchase} className="card p-5 md:p-6"><fieldset disabled={isLocked} className="w-full disabled:opacity-60">
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Nama penjual"><input list="purchase-suppliers" className="input" value={form.name} onChange={(event) => { const name = event.target.value; const supplier = suppliers.find((item) => item.name.trim().toLocaleLowerCase('id-ID') === name.trim().toLocaleLowerCase('id-ID')); setForm((current) => ({ ...current, name, supplierId: supplier?.id || '', priceAdjustmentPerKg: supplier?.priceAdjustmentPerKg ?? null })) }} placeholder="Ketik atau pilih nama penjual" autoComplete="off" /><datalist id="purchase-suppliers">{suppliers.map((supplier) => <option key={supplier.id} value={supplier.name} />)}</datalist></Field>
         {kind === 'buah' && <Field label="CV"><select className="input" value={form.cv} onChange={(event) => setForm({ ...form, cv: event.target.value })}>{CVS.map((cv) => <option key={cv}>{cv}</option>)}</select></Field>}
         {kind === 'brondolan' && <>
-          <Field label="Berat kotor (kg)"><input type="text" inputMode="decimal" className="input" value={form.grossKg} onChange={(event) => { const grossKg = formatNumericInput(event.target.value); setForm((current) => ({ ...current, grossKg, netKg: autoNetKg(grossKg, parsePercent(current.deductionPercent || '0')) > 0 ? formatNumericInput(String(autoNetKg(grossKg, parsePercent(current.deductionPercent || '0')))) : '' })) }} placeholder="mis. 1.880" /></Field>
-          <Field label="Potongan (%)"><input type="text" inputMode="decimal" className="input" value={form.deductionPercent} onChange={(event) => { const deductionPercent = event.target.value.replace(/[^0-9.,]/g, ''); const percent = parsePercent(deductionPercent); setForm((current) => ({ ...current, deductionPercent, ...(Number.isFinite(percent) && percent >= 0 && percent <= 100 ? { netKg: autoNetKg(current.grossKg, percent) > 0 ? formatNumericInput(String(autoNetKg(current.grossKg, percent))) : '' } : {}) })) }} placeholder="mis. 8,5" /><p className="mt-1 text-xs text-ink-500">Potongan kg dibulatkan ke kilogram terdekat.</p></Field>
+          <Field label="Berat kotor (kg)"><input type="text" inputMode="decimal" className="input" value={form.grossKg} onChange={(event) => { const grossKg = formatNumericInput(event.target.value); setForm((current) => ({ ...current, grossKg, netKg: autoNetKg(grossKg, parsePercent(current.deductionPercent || '0')) > 0 ? numberToInput(autoNetKg(grossKg, parsePercent(current.deductionPercent || '0'))) : '' })) }} placeholder="mis. 1.880" /></Field>
+          <Field label="Potongan (%)"><input type="text" inputMode="decimal" className="input" value={form.deductionPercent} onChange={(event) => { const deductionPercent = event.target.value.replace(/[^0-9.,]/g, ''); const percent = parsePercent(deductionPercent); setForm((current) => ({ ...current, deductionPercent, ...(Number.isFinite(percent) && percent >= 0 && percent <= 100 ? { netKg: autoNetKg(current.grossKg, percent) > 0 ? numberToInput(autoNetKg(current.grossKg, percent)) : '' } : {}) })) }} placeholder="mis. 8,5" /><p className="mt-1 text-xs text-ink-500">Potongan kg dibulatkan ke kilogram terdekat.</p></Field>
           <Field label="Berat bersih (kg)"><input type="text" inputMode="decimal" className="input" value={form.netKg} onChange={(event) => setForm({ ...form, netKg: formatNumericInput(event.target.value) })} placeholder="Otomatis, bisa dikoreksi" /></Field>
           <Field label="Harga/kg bersih (Rp)"><input type="text" inputMode="numeric" className="input" value={form.pricePerKg} onChange={(event) => setForm({ ...form, pricePerKg: formatNumericInput(event.target.value) })} placeholder="Mengikuti transaksi terakhir" /></Field>
           <Field label="Metode pembayaran"><select className="input" value={form.paymentMethod} onChange={(event) => { setForm({ ...form, paymentMethod: event.target.value }); setError('') }}><option value="cash">Kas Kebun</option><option value="transfer">Transfer</option><option value="personal">Talangan pribadi (diganti dari kas nanti)</option></select></Field>

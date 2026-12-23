@@ -100,6 +100,7 @@ export default function PurchaseHistory() {
         <Field label="Dari tanggal"><input type="date" className="input !w-auto" value={dateFrom} max={dateTo} required onChange={(event) => { if (event.target.value) { setDateFrom(event.target.value); setPage(1) } }} /></Field>
         <Field label="Sampai tanggal"><input type="date" className="input !w-auto" value={dateTo} min={dateFrom} required onChange={(event) => { if (event.target.value) { setDateTo(event.target.value); setPage(1) } }} /></Field>
         <MiniStat label="Transaksi" value={activeRows.length} />
+        <MiniStat label="Berat kotor" value={`${totalGrossWeight.toLocaleString('id-ID')} kg`} />
         <MiniStat label="Berat bersih" value={`${totalWeight.toLocaleString('id-ID')} kg`} />
         <MiniStat label="Total rupiah" value={formatRupiah(totalAmount)} />
         {isSingleDate && <MiniStat label="Sisa kas hari itu" value={formatRupiah(summary.remaining)} />}

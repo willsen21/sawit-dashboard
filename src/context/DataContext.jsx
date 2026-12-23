@@ -578,15 +578,15 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     return { ok: true }
   }
 
-  function addStoneStock({ date, type, quantityKg, note = '', ownerId, truckCount = 1, extraTruckCost = false }) {
+  function addStoneStock({ date, type, quantityKg, note = '', ownerId, truckCount = 1, extraTruckCost = false, supplierPaymentStatus = 'pending' }) {
     if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat menambahkan stok batu.' }
     const quantity = parseKgInput(quantityKg)
     const vehicles = Number(truckCount)
-    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(vehicles) || vehicles < 1) {
+    if (!STONE_TYPES.includes(type) || !date || !Number.isFinite(quantity) || quantity <= 0 || !Number.isInteger(vehicles) || vehicles < 1 || !['paid', 'pending'].includes(supplierPaymentStatus)) {
       return { ok: false, message: 'Jenis, tanggal, dan jumlah stok harus diisi dengan benar.' }
     }
     const costDetails = calculateStoneStockCost({ type, quantityKg: quantity, truckCount: vehicles, extraTruckCost })
-    const entry = { id: `stone-stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost: Boolean(extraTruckCost), capitalCost: costDetails.capitalCost, costDetailsEntered: true, note: note.trim(), ownerId, createdAt: new Date().toISOString() }
+    const entry = { id: `stone-stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost: Boolean(extraTruckCost), supplierPaymentStatus, capitalCost: costDetails.capitalCost, costDetailsEntered: true, note: note.trim(), ownerId, createdAt: new Date().toISOString() }
     setStoneStock((prev) => [entry, ...prev])
     addAuditLog({ action: 'Menambah stok batu', actorId: ownerId, detail: `${type}: ${quantity.toLocaleString('id-ID')} kg` })
     return { ok: true, entry }
@@ -614,7 +614,9 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       if (totalStock < totalSold + totalUsed) return { ok: false, message: `Jumlah stok ${affectedType} tidak bisa kurang dari total keluar (${(totalSold + totalUsed).toLocaleString('id-ID')} kg).` }
     }
     const costDetails = costDetailsEntered ? calculateStoneStockCost({ type, quantityKg: quantity, truckCount: vehicles, extraTruckCost }) : null
-    const updated = { ...existing, ...patch, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost, costDetailsEntered, capitalCost: costDetails?.capitalCost ?? (costDetailsEntered ? null : existing.capitalCost ?? null), note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
+    const supplierPaymentStatus = patch.supplierPaymentStatus === '' ? null : patch.supplierPaymentStatus ?? existing.supplierPaymentStatus ?? null
+    if (supplierPaymentStatus !== null && !['paid', 'pending'].includes(supplierPaymentStatus)) return { ok: false, message: 'Status pembayaran pemasok tidak valid.' }
+    const updated = { ...existing, ...patch, date, type, quantityKg: quantity, truckCount: vehicles, extraTruckCost, costDetailsEntered, supplierPaymentStatus, capitalCost: costDetails?.capitalCost ?? (costDetailsEntered ? null : existing.capitalCost ?? null), note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
     setStoneStock((prev) => prev.map((item) => item.id === id ? updated : item))
     addAuditLog({ action: 'Mengubah stok batu', actorId: ownerId, detail: `${type}: ${quantity.toLocaleString('id-ID')} kg` })
     return { ok: true, entry: updated }
@@ -633,11 +635,11 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     return { ok: true }
   }
 
-  function addStoneSale({ date, type, driverName, netKg, pricePerKg, paymentMethod, adminId }) {
+  function addStoneSale({ date, type, driverName, netKg, pricePerKg, paymentMethod, paymentStatus = 'pending', adminId }) {
     if (currentUser?.role !== 'admin') return { ok: false, message: 'Pencatatan penjualan batu hanya tersedia untuk admin.' }
     const quantity = parseKgInput(netKg)
     const price = parseRupiahInput(pricePerKg)
-    if (!STONE_TYPES.includes(type) || !date || !driverName?.trim() || !Number.isFinite(quantity) || quantity <= 0 || price <= 0 || !['transfer', 'paid'].includes(paymentMethod)) {
+    if (!STONE_TYPES.includes(type) || !date || !driverName?.trim() || !Number.isFinite(quantity) || quantity <= 0 || price <= 0 || !['transfer', 'cash'].includes(paymentMethod) || !['paid', 'pending'].includes(paymentStatus)) {
       return { ok: false, message: 'Tanggal, jenis batu, nama sopir, berat, harga per kg, dan status pembayaran wajib diisi.' }
     }
     const available = stoneStock.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
@@ -645,7 +647,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       - stoneUses.filter((item) => canonicalStoneType(item.type) === type).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     if (quantity > available) return { ok: false, message: `Stok ${type} tidak cukup. Tersedia ${available.toLocaleString('id-ID')} kg.` }
     const total = Math.round(quantity * price)
-    const sale = { id: `stone-sale-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, driverName: driverName.trim(), netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', adminId, createdAt: new Date().toISOString() }
+    const sale = { id: `stone-sale-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, type, driverName: driverName.trim(), netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, paymentMethod, paymentStatus: paymentMethod === 'transfer' ? 'pending' : paymentStatus, adminId, createdAt: new Date().toISOString() }
     setStoneSales((prev) => [sale, ...prev])
     addAuditLog({ action: 'Mencatat penjualan batu', actorId: adminId, detail: `${type} · ${sale.driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${sale.total.toLocaleString('id-ID')}` })
     return { ok: true, sale }
@@ -678,7 +680,8 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const date = patch.date || existing.date
     const driverName = String(patch.driverName ?? existing.driverName ?? '').trim()
     const paymentMethod = patch.paymentMethod || existing.paymentMethod
-    if (!STONE_TYPES.includes(type) || !date || !driverName || quantity <= 0 || price <= 0 || !['transfer', 'paid'].includes(paymentMethod)) {
+    const paymentStatus = patch.paymentStatus || existing.paymentStatus || 'pending'
+    if (!STONE_TYPES.includes(type) || !date || !driverName || quantity <= 0 || price <= 0 || !['transfer', 'cash'].includes(paymentMethod) || !['paid', 'pending'].includes(paymentStatus)) {
       return { ok: false, message: 'Tanggal, jenis batu, sopir, berat, harga per kg, dan pembayaran wajib diisi.' }
     }
     const available = stoneStock.filter((item) => canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
@@ -686,7 +689,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       - stoneUses.filter((item) => canonicalStoneType(item.type) === canonicalStoneType(type)).reduce((sum, item) => sum + Number(item.quantityKg || 0), 0)
     if (quantity > available) return { ok: false, message: `Stok ${type} tidak cukup. Tersedia ${available.toLocaleString('id-ID')} kg.` }
     const total = Math.round(quantity * price)
-    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, truckCount: undefined, extraTruckCost: undefined, paymentMethod, paymentStatus: paymentMethod === 'paid' ? 'paid' : 'pending', note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
+    const updated = { ...existing, ...patch, date, type, driverName, netKg: quantity, pricePerKg: price, total, costMethod: 'stock', capitalCost: null, profit: null, truckCount: undefined, extraTruckCost: undefined, paymentMethod, paymentStatus: paymentMethod === 'transfer' ? 'pending' : paymentStatus, note: String(patch.note ?? existing.note ?? '').trim(), updatedAt: new Date().toISOString() }
     setStoneSales((prev) => prev.map((item) => item.id === id ? updated : item))
     addAuditLog({ action: 'Mengubah penjualan batu', actorId: ownerId, detail: `${type} · ${driverName}: ${quantity.toLocaleString('id-ID')} kg × Rp${price.toLocaleString('id-ID')} = Rp${total.toLocaleString('id-ID')}` })
     return { ok: true, sale: updated }

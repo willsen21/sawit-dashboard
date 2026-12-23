@@ -10,3 +10,18 @@ const LEGACY_STONE_TYPES = {
 export function canonicalStoneType(type) {
   return LEGACY_STONE_TYPES[type] || type
 }
+
+export function formatDriverName(name) {
+  return String(name || '').trim().toLocaleLowerCase('id-ID').replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase('id-ID'))
+}
+
+export function stonePaymentMethodLabel(row) {
+  if (row?.paymentMethod === 'transfer') return 'Transfer'
+  if (row?.paymentMethod === 'cash') return 'Tunai'
+  if (row?.paymentMethod === 'paid') return 'Tidak dicatat'
+  return 'Tidak dicatat'
+}
+
+export function stonePaymentStatus(row) {
+  return row?.paymentStatus === 'paid' || row?.paymentMethod === 'paid' ? 'paid' : 'pending'
+}

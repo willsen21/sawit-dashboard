@@ -170,6 +170,9 @@
   .table-scroll table, .card > .overflow-x-auto table { min-width: 1050px; }
   .table-scroll table.compact-table { min-width: 680px; }
   .table-scroll .table-head, .table-scroll .table-cell, .card > .overflow-x-auto .table-head, .card > .overflow-x-auto .table-cell { white-space: nowrap; }
+  /* Tabel catatan pembelian: rapatkan jarak agar kolom Total tetap terlihat di 1440px. */
+  .table-scroll .dense-table .table-head, .card > .overflow-x-auto .dense-table .table-head { @apply px-2.5; white-space: normal; letter-spacing: .04em; vertical-align: bottom; }
+  .table-scroll .dense-table .table-cell, .card > .overflow-x-auto .dense-table .table-cell { @apply px-2.5 text-[13px]; }
   /* 12 kolom: lebar mengikuti isi, judul boleh dua baris agar muat di layar 1440px. */
   .table-scroll .stone-sales-table .table-head { @apply px-2; white-space: normal; letter-spacing: .04em; vertical-align: bottom; }
   .table-scroll .stone-sales-table .table-cell { @apply px-2 text-[13px]; }

@@ -6,7 +6,7 @@ import { formatRupiah, formatShortDate, todayKey } from '../../lib/dateUtils'
 import Modal from '../../components/Modal'
 import TablePagination from '../../components/TablePagination'
 import { useLocation } from 'react-router-dom'
-import { reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
+import { deductionPercentLabel, reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
 import { downloadXlsx } from '../../lib/xlsxExport'
 
 const TABLE_PAGE_SIZE = 21
@@ -91,7 +91,7 @@ export default function PurchaseHistory() {
 
   const hasPendingCancellation = (id) => cancellationRequests.some((request) => request.transactionId === id && request.status === 'pending')
   const showAction = !isLocked
-  const columnCount = 10 + (dateFrom !== dateTo ? 1 : 0) + (kind === 'buah' ? 1 : 0) + (showAction ? 1 : 0)
+  const columnCount = 10 + (dateFrom !== dateTo ? 1 : 0) + 1 + (showAction ? 1 : 0)
 
   return <div className="mx-auto max-w-[1600px] px-4 py-6 md:px-8 md:py-10">
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -115,14 +115,14 @@ export default function PurchaseHistory() {
           <button type="button" className="btn-ghost !px-3 !py-2 text-xs" disabled={!rows.length} onClick={exportFiltered}><Download size={15} /> Ekspor .xlsx</button>
         </div>
       </div>
-      <div className="grid gap-3 p-3 md:hidden">{visibleRows.length ? visibleRows.map((item) => <article key={item.id} className={`rounded-xl border border-ink-900/10 bg-white p-4 ${item.status === 'voided' ? 'opacity-70' : ''}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-semibold text-ink-900">{item.name || supplierMap[item.supplierId]?.name || 'Tidak dicatat'}</p><p className="mt-1 text-xs text-ink-500">{formatShortDate(item.date)} · {item.time || 'Tidak dicatat'}</p></div><PaymentBadge status={item.paymentStatus || 'paid'} voided={item.status === 'voided'} disabled={getCashSummary(item.date).status === 'locked' || currentUser?.role !== 'owner'} onConfirm={() => setPaymentTarget(item)} /></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-ink-900/8 pt-3 text-xs"><div><span className="block text-ink-500">Berat bersih</span><b className="mt-1 block text-sm text-ink-800">{Number(item.netKg ?? item.weightKg ?? 0).toLocaleString('id-ID')} kg</b></div><div><span className="block text-ink-500">Total</span><b className="mt-1 block text-sm text-plantation-900">{formatRupiah(reportedPurchaseTotal(item, supplierMap, kind))}</b></div></div><p className="mt-2 text-xs text-ink-500">{paymentMethodLabel(item.paymentMethod)}{item.note ? ` · ${item.note}` : ''}</p>{showAction && item.status !== 'voided' && <div className="mt-3 border-t border-ink-900/8 pt-3">{hasPendingCancellation(item.id) ? <span className="text-xs text-gold-600">Menunggu owner</span> : <button type="button" disabled={getCashSummary(item.date).status === 'locked'} onClick={() => setCancellationTarget(item)} className="btn-ghost !min-h-9 !px-3 !py-2 text-xs disabled:opacity-40"><FileX2 size={14} /> Ajukan pembatalan</button>}</div>}</article>) : <p className="rounded-lg bg-paper-100 px-4 py-8 text-center text-sm text-ink-500">Tidak ada pembelian sesuai filter.</p>}</div>
-      <div className="hidden overflow-x-auto md:block"><table className="w-full">
+      <div className="grid gap-3 p-3 md:hidden">{visibleRows.length ? visibleRows.map((item) => <article key={item.id} className={`rounded-xl border border-ink-900/10 bg-white p-4 ${item.status === 'voided' ? 'opacity-70' : ''}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-semibold text-ink-900">{item.name || supplierMap[item.supplierId]?.name || 'Tidak dicatat'}</p><p className="mt-1 text-xs text-ink-500">{formatShortDate(item.date)} · {item.time || 'Tidak dicatat'}</p></div><PaymentBadge status={item.paymentStatus || 'paid'} voided={item.status === 'voided'} disabled={getCashSummary(item.date).status === 'locked' || currentUser?.role !== 'owner'} onConfirm={() => setPaymentTarget(item)} /></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-ink-900/8 pt-3 text-xs"><div><span className="block text-ink-500">Berat bersih</span><b className="mt-1 block text-sm text-ink-800">{Number(item.netKg ?? item.weightKg ?? 0).toLocaleString('id-ID')} kg</b>{kind === 'brondolan' && <span className="mt-0.5 block text-ink-500">Potongan {deductionPercentLabel(item)}</span>}</div><div><span className="block text-ink-500">Total</span><b className="mt-1 block text-sm text-plantation-900">{formatRupiah(reportedPurchaseTotal(item, supplierMap, kind))}</b></div></div><p className="mt-2 text-xs text-ink-500">{paymentMethodLabel(item.paymentMethod)}{item.note ? ` · ${item.note}` : ''}</p>{showAction && item.status !== 'voided' && <div className="mt-3 border-t border-ink-900/8 pt-3">{hasPendingCancellation(item.id) ? <span className="text-xs text-gold-600">Menunggu owner</span> : <button type="button" disabled={getCashSummary(item.date).status === 'locked'} onClick={() => setCancellationTarget(item)} className="btn-ghost !min-h-9 !px-3 !py-2 text-xs disabled:opacity-40"><FileX2 size={14} /> Ajukan pembatalan</button>}</div>}</article>) : <p className="rounded-lg bg-paper-100 px-4 py-8 text-center text-sm text-ink-500">Tidak ada pembelian sesuai filter.</p>}</div>
+      <div className="hidden overflow-x-auto md:block"><table className="dense-table w-full">
         <thead><tr>
           <th className="table-head">No.</th>
           {dateFrom !== dateTo && <th className="table-head">Tanggal</th>}
           <th className="table-head">Jam</th>
           {kind === 'buah' && <th className="table-head">CV</th>}
-          <th className="table-head">Nama penjual</th><th className="table-head">Status</th><th className="table-head">Metode pembayaran</th><th className="table-head">Berat kotor</th><th className="table-head">Berat bersih</th><th className="table-head">Harga/kg</th><th className="table-head">Total</th><th className="table-head">Catatan</th>
+          <th className="table-head">Nama penjual</th><th className="table-head">Status</th><th className="table-head">Metode pembayaran</th><th className="table-head">Berat kotor</th>{kind === 'brondolan' && <th className="table-head">Potongan</th>}<th className="table-head">Berat bersih</th><th className="table-head">Harga/kg</th><th className="table-head">Total</th><th className="table-head">Catatan</th>
           {showAction && <th className="table-head sticky right-0"><span className="sr-only">Aksi</span></th>}
         </tr></thead>
         <tbody>{rows.length === 0 ? <tr><td colSpan={columnCount} className="table-cell py-12 text-center text-ink-500">Tidak ada pembelian sesuai filter.</td></tr> : visibleRows.map((item, index) => <tr key={item.id} className={item.status === 'voided' ? 'bg-red-50/40' : ''}>
@@ -134,6 +134,7 @@ export default function PurchaseHistory() {
           <td className="table-cell"><PaymentBadge status={item.paymentStatus || 'paid'} voided={item.status === 'voided'} disabled={getCashSummary(item.date).status === 'locked' || currentUser?.role !== 'owner'} onConfirm={() => setPaymentTarget(item)} /></td>
           <td className="table-cell">{paymentMethodLabel(item.paymentMethod)}</td>
           <td className="table-cell">{Number(item.grossKg ?? item.weightKg ?? 0).toLocaleString('id-ID')} kg</td>
+          {kind === 'brondolan' && <td className="table-cell">{deductionPercentLabel(item)}</td>}
           <td className="table-cell">{Number(item.netKg ?? item.weightKg ?? 0).toLocaleString('id-ID')} kg</td>
           <td className="table-cell">{formatRupiah(reportedPurchasePrice(item, supplierMap, kind))}</td>
           <td className="table-cell font-medium">{formatRupiah(reportedPurchaseTotal(item, supplierMap, kind))}</td>

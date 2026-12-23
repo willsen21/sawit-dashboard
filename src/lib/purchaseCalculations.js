@@ -4,6 +4,19 @@ export function calculateBrondolanNetKg(grossKg, deductionPercent) {
   return Math.max(0, gross - Math.round(gross * percent / 100))
 }
 
+// Persen potongan untuk ditampilkan saja; tidak dipakai menghitung kas.
+// Persen tersimpan hanya dipakai bila masih cocok dengan beratnya. Selain itu (catatan lama,
+// atau berat dikoreksi) dihitung dari berat kotor dan bersih, ditandai "≈".
+export function deductionPercentLabel(record) {
+  const gross = Number(record.grossKg)
+  const net = Number(record.netKg ?? record.weightKg)
+  if (!(gross > 0) || !(net > 0) || net > gross) return 'Tidak dicatat'
+  const format = (value) => `${value.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+  if (typeof record.deductionPercent === 'number' && calculateBrondolanNetKg(gross, record.deductionPercent) === net) return format(record.deductionPercent)
+  if (gross === net) return format(0)
+  return `≈ ${((gross - net) / gross * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
+}
+
 // Tarif tambahan per kg untuk pembelian brondolan BARU, disimpan di catatannya.
 // Armini dan Harmini orang yang sama; nama berakhiran (Armini) atau (Kojek) ikut aturan ini.
 // Catatan lama tidak memakai fungsi ini supaya total dan saldo kas lama tidak bergeser.

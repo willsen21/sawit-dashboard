@@ -9,6 +9,7 @@ import { parseRupiahInput } from '../lib/currencyInput'
 import { calculateFarmHarvest } from '../lib/farmCalculations'
 import { calculateStoneStockCost } from '../lib/stoneCalculations'
 import { reportedPurchaseTotal } from '../lib/purchaseCalculations'
+import { cashOutCategory } from '../lib/cashOut'
 
 const DataContext = createContext(null)
 
@@ -929,17 +930,32 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     return { ok: true, topup }
   }
 
-  function addCashLoan({ date, relatedDate = '', name, amount, reason, adminId }) {
+  function addCashLoan({ date, relatedDate = '', name, amount, reason, category = 'Pinjaman', adminId }) {
     const summary = getCashSummary(date)
     const numericAmount = Number(amount) || 0
     if (!name?.trim() || !reason?.trim() || numericAmount <= 0) return { ok: false, message: 'Nama, jumlah, dan alasan pinjaman wajib diisi.' }
     if (summary.status === 'locked') return { ok: false, message: 'Kas hari ini sedang ditutup.' }
     if (numericAmount > summary.remaining) return { ok: false, message: `Sisa kas tidak cukup. Kas tersedia: Rp${summary.remaining.toLocaleString('id-ID')}.` }
     if (relatedDate && !/^\d{4}-\d{2}-\d{2}$/.test(relatedDate)) return { ok: false, message: 'Tanggal kejadian tidak valid.' }
-    const loan = { id: `loan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, ...(relatedDate ? { relatedDate } : {}), name: name.trim(), amount: numericAmount, reason: reason.trim(), adminId, createdAt: new Date().toISOString() }
+    const loan = { id: `loan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, ...(relatedDate ? { relatedDate } : {}), category, name: name.trim(), amount: numericAmount, reason: reason.trim(), repayments: [], adminId, createdAt: new Date().toISOString() }
     setCashLoans((prev) => [loan, ...prev])
     addAuditLog({ action: 'Mencatat pinjaman kas', actorId: adminId, detail: `${loan.name}: Rp${loan.amount.toLocaleString('id-ID')} · ${loan.reason}` })
     return { ok: true, loan }
+  }
+
+  function addCashLoanRepayment(id, { date, amount, note = '', actorId }) {
+    if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat mencatat pembayaran pinjaman.' }
+    const loan = cashLoans.find((item) => item.id === id)
+    if (!loan || (loan.category && loan.category !== 'Pinjaman')) return { ok: false, message: 'Catatan pinjaman tidak ditemukan.' }
+    const cash = getCashSummary(date)
+    const numericAmount = Number(amount) || 0
+    const remaining = Math.max(0, Number(loan.amount) - (loan.repayments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0))
+    if (cash.status === 'locked') return { ok: false, message: 'Kas tanggal pembayaran sedang ditutup.' }
+    if (!date || numericAmount <= 0 || numericAmount > remaining) return { ok: false, message: `Nominal harus lebih dari 0 dan tidak melebihi sisa utang ${remaining.toLocaleString('id-ID')}.` }
+    const payment = { id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date, amount: numericAmount, note: String(note).trim(), actorId, createdAt: new Date().toISOString() }
+    setCashLoans((previous) => previous.map((item) => item.id === id ? { ...item, repayments: [...(item.repayments || []), payment] } : item))
+    addAuditLog({ action: 'Mencatat pembayaran pinjaman', actorId, detail: `${loan.name}: Rp${numericAmount.toLocaleString('id-ID')} · ${date}${payment.note ? ` · ${payment.note}` : ''}` })
+    return { ok: true, payment }
   }
 
   function requestCashLoanDeletion({ cashLoanId, reason, requestedBy }) {
@@ -1054,7 +1070,10 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     if (!loan) return { ok: false, message: 'Pinjaman tidak ditemukan.' }
     const amount = Number(patch.amount)
     if (!patch.date || !patch.name?.trim() || !patch.reason?.trim() || !Number.isFinite(amount) || amount <= 0) return { ok: false, message: 'Tanggal, nama, alasan, dan nominal pinjaman harus diisi dengan benar.' }
-    setCashLoans((prev) => prev.map((item) => item.id === id ? { ...item, date: patch.date, name: patch.name.trim(), amount, reason: patch.reason.trim(), editedAt: new Date().toISOString(), editedBy: actorId } : item))
+    const repaid = (loan.repayments || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    if (repaid > 0 && (patch.category || loan.category || 'Pinjaman') !== 'Pinjaman') return { ok: false, message: 'Kategori tidak dapat diubah karena pembayaran pinjaman sudah tercatat.' }
+    if (amount < repaid) return { ok: false, message: 'Nominal kas keluar tidak boleh lebih kecil daripada pembayaran yang sudah tercatat.' }
+    setCashLoans((prev) => prev.map((item) => item.id === id ? { ...item, date: patch.date, category: patch.category || item.category || 'Pinjaman', name: patch.name.trim(), amount, reason: patch.reason.trim(), editedAt: new Date().toISOString(), editedBy: actorId } : item))
     const before = { date: loan.date, name: loan.name, amount: Number(loan.amount) }
     const after = { date: patch.date, name: patch.name.trim(), amount }
     addAuditLog({ action: 'Mengedit pinjaman kas', actorId, detail: `${loan.name}: ${loan.date} Rp${Number(loan.amount).toLocaleString('id-ID')} → ${after.name}: ${after.date} Rp${amount.toLocaleString('id-ID')}`, before, after })
@@ -1238,7 +1257,9 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const cash = getDailyCash(dateKey)
     const initialAmount = cash ? cash.initialAmount : DEFAULT_INITIAL_CASH
     const todaysTopups = topups.filter((t) => t.date === dateKey)
+    const cashLoanRepayments = cashLoans.flatMap((loan) => (loan.repayments || []).filter((payment) => payment.date === dateKey))
     const totalTopup = todaysTopups.reduce((sum, t) => sum + Number(t.amount), 0)
+    const totalLoanRepayments = cashLoanRepayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
     const todaysTx = transactions.filter((t) => t.date === dateKey && t.status !== 'voided')
     const totalPurchaseUsed = todaysTx.reduce((sum, t) => {
       if (['transfer', 'personal'].includes(t.paymentMethod)) return sum
@@ -1254,17 +1275,21 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const totalUsed = totalPurchaseUsed + totalStoneCapital
     const todaysLoans = cashLoans.filter((loan) => loan.date === dateKey)
     const totalLoans = todaysLoans.reduce((sum, loan) => sum + Number(loan.amount), 0)
-    const remaining = initialAmount + totalTopup - totalUsed - totalLoans
+    const cashOutByCategory = Object.fromEntries([...new Set(todaysLoans.map(cashOutCategory))].map((category) => [category, todaysLoans.filter((loan) => cashOutCategory(loan) === category).reduce((sum, loan) => sum + Number(loan.amount || 0), 0)]))
+    const remaining = initialAmount + totalTopup + totalLoanRepayments - totalUsed - totalLoans
     return {
       exists: !!cash,
       status: cash?.status || 'open',
       initialAmount,
       totalTopup,
+      totalLoanRepayments,
       totalUsed,
       totalPurchaseUsed,
       totalLoans,
+      cashOutByCategory,
       remaining,
       topups: todaysTopups,
+      cashLoanRepayments,
       loans: todaysLoans,
       transactionCount: todaysTx.length,
     }
@@ -1347,6 +1372,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     addTopup,
     addCashOpeningNote,
     addCashLoan,
+    addCashLoanRepayment,
     editCashLoan,
     deleteCashLoan,
     requestCashLoanDeletion,

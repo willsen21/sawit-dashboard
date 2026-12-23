@@ -19,6 +19,7 @@ import { PAGE_SIZE, Pagination } from './PurchaseDetails'
 import StatCard from '../../components/StatCard'
 import { reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
+import { cashOutCategory } from '../../lib/cashOut'
 
 const CVS = ['Sinar Mandiri', 'Jaya Agung']
 const parseNumber = (value) => Number(String(value || '').replaceAll('.', '').replace(',', '.')) || 0
@@ -188,6 +189,7 @@ export default function Reports() {
   const [activeQuick, setActiveQuick] = useState('Hari ini')
   const [brondolanView, setBrondolanView] = useState('daily')
   const [reportMonth, setReportMonth] = useState(() => todayKey().slice(0, 7))
+  const [largeDifferenceLimit, setLargeDifferenceLimit] = useState(() => { const saved = window.localStorage.getItem('kebunkas_large_cash_difference_limit'); return saved === null ? 50000 : Math.max(0, Number(saved) || 0) })
   const [page, setPage] = useState(1)
   const [paymentStatus, setPaymentStatus] = useState('all')
   const [cvFilter, setCvFilter] = useState('all')
@@ -322,7 +324,7 @@ export default function Reports() {
 
   const detailFilterLabels = {
     weight: 'Semua pembelian brondolan', cash: 'Pembayaran via kas kebun', transfer: 'Pembayaran via transfer',
-    personal: 'Pembelian dengan talangan pribadi', loans: 'Pinjaman kas', samePrice: 'Pembelian dengan harga/kg yang sama',
+    personal: 'Pembelian dengan talangan pribadi', loans: 'Kas keluar', samePrice: 'Pembelian dengan harga/kg yang sama',
     differentPrice: 'Pembelian dengan harga/kg berbeda', all: 'Semua catatan hari ini',
   }
   const tableRows = useMemo(() => {
@@ -552,7 +554,7 @@ export default function Reports() {
           </div>
           {brondolanView === 'monthly' ? <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-plantation-900/10 bg-plantation-50/60 p-3">
             <div className="flex items-end gap-2"><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftReportMonth(-1)} aria-label="Bulan sebelumnya"><ChevronLeft size={18} /></button><label className="block"><span className="label">Bulan laporan</span><input type="month" className="input min-w-44" value={reportMonth} onChange={(event) => applyReportMonth(event.target.value)} /></label><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftReportMonth(1)} aria-label="Bulan berikutnya"><ChevronRight size={18} /></button></div>
-            <p className="text-xs text-ink-500">Rekap harian dalam bulan terpilih</p>
+            <div className="flex items-end gap-2"><label className="block"><span className="label">Tandai selisih besar mulai</span><input type="number" min="0" step="1000" className="input !w-44" value={largeDifferenceLimit} disabled={currentUser?.role !== 'owner'} onChange={(event) => { const value = Number(event.target.value); setLargeDifferenceLimit(value); window.localStorage.setItem('kebunkas_large_cash_difference_limit', String(value)) }} /></label><span className="pb-2 text-xs text-ink-500">Rp</span></div>
           </div> : <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-plantation-900/10 bg-plantation-50/60 p-3">
           <div><p className="text-xs font-medium text-ink-500">Lihat laporan per hari</p><p className="mt-0.5 font-display text-base text-plantation-950">{range[0] === range[1] ? formatShortDate(range[0]) : `${formatShortDate(range[0])} — ${formatShortDate(range[1])}`}</p></div>
           <div className="flex items-center gap-2"><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftReportDay(-1)} aria-label="Hari sebelumnya"><ChevronLeft size={18} /><span className="hidden sm:inline">Hari sebelumnya</span></button><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => selectQuickRange('Hari ini')}>Hari ini</button><button type="button" className="btn-ghost !rounded-full !px-3 !py-2" onClick={() => shiftReportDay(1)} aria-label="Hari berikutnya"><span className="hidden sm:inline">Hari berikutnya</span><ChevronRight size={18} /></button></div>
@@ -632,32 +634,9 @@ export default function Reports() {
         <StatCard label="Total berat kotor" value={`${summary.totalGrossWeight.toLocaleString('id-ID')} kg`} delay={300} />
       </div>
 
-      {brondolanProfit && <section className="mb-6 overflow-hidden rounded-2xl border border-plantation-900/10 bg-white shadow-soft">
-        <div className="border-b border-ink-900/8 bg-gradient-to-r from-plantation-50 to-white px-5 py-4">
-          <h2 className="font-display text-lg text-plantation-950">Perhitungan keuntungan brondolan</h2>
-          <p className="mt-1 text-xs text-ink-500">Tanggal {formatShortDate(range[0])} · (Kojek)/(Armini): berat bersih × 20 · lainnya: berat bersih × 30</p>
-        </div>
-        <div className="table-scroll overflow-x-auto">
-          <table className="w-full min-w-[620px]">
-            <thead><tr><th className="table-head">Nama</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Pengali</th><th className="table-head text-right">Hasil hitung</th></tr></thead>
-            <tbody>
-              {brondolanProfit.rows.length ? brondolanProfit.rows.map(({ record, name, netKg, multiplier, amount }) => <tr key={record.id}>
-                <td className="table-cell font-medium">{name}</td><td className="table-cell text-right">{netKg.toLocaleString('id-ID')} kg</td><td className="table-cell text-right">× {multiplier}</td><td className="table-cell text-right font-medium">{formatRupiah(amount)}</td>
-              </tr>) : <tr><td colSpan={4} className="table-cell py-6 text-center text-sm text-ink-500">Belum ada catatan brondolan pada tanggal ini.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        <div className="grid gap-2 bg-paper-50 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <ProfitLine label="Total hasil sebelum potongan" value={formatRupiah(brondolanProfit.gross)} />
-          <ProfitLine label="Potongan 10%" value={`− ${formatRupiah(brondolanProfit.deduction)}`} />
-          <ProfitLine label="Hasil setelah potongan" value={formatRupiah(brondolanProfit.afterDeduction)} />
-          <ProfitLine label="Keuntungan akhir ÷ 2" value={formatRupiah(brondolanProfit.final)} highlight />
-        </div>
-      </section>}
-
       {dailyClose && <section className="mb-6 overflow-hidden rounded-2xl border border-plantation-900/10 bg-white shadow-soft">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink-900/8 bg-gradient-to-r from-plantation-50 to-white px-5 py-4">
-          <div className="flex items-start gap-3"><span className="cash-summary-icon"><Wallet size={17} /></span><div><h2 className="font-display text-lg text-plantation-950">Rekap harian brondolan</h2><p className="mt-0.5 text-xs text-ink-500">Perhitungan memakai berat bersih × harga/kg pada setiap catatan. Harmini dihitung dengan tambahan Rp10/kg.</p><p className="mt-1 text-[11px] text-ink-500">Pilih kartu untuk melihat catatan pembentuk nilainya di tabel bawah. Harga/kg sama berarti dipakai oleh lebih dari satu catatan.</p></div></div>
+          <div className="flex items-start gap-3"><span className="cash-summary-icon"><Wallet size={17} /></span><div><h2 className="font-display text-lg text-plantation-950">Rekap harian brondolan</h2><p className="mt-0.5 text-xs text-ink-500">Perhitungan memakai berat bersih × harga/kg pada setiap catatan. Harmini dihitung dengan tambahan Rp10/kg.</p><p className="mt-1 text-[11px] text-ink-500">Pilih kartu untuk melihat catatan pembentuk nilainya di tabel bawah.</p></div></div>
           {dailyClose.closure?.status === 'locked' ? <span className="rounded-full bg-plantation-700/10 px-3 py-1 text-xs font-semibold text-plantation-800">Kas ditutup</span> : <span className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-semibold text-gold-700">Kas belum ditutup</span>}
         </div>
         <div className="grid gap-px bg-ink-900/8 sm:grid-cols-2 lg:grid-cols-3">
@@ -665,9 +644,7 @@ export default function Reports() {
           <CloseMetric label="Pembayaran via kas kebun" value={formatRupiah(dailyClose.cash)} tone="green" hint="Klik untuk melihat catatan kas" active={dailyDetailFilter === 'cash'} onClick={() => selectDailyDetail('cash')} />
           <CloseMetric label="Pembayaran via transfer" value={formatRupiah(dailyClose.transfer)} tone="blue" hint="Klik untuk melihat catatan transfer" active={dailyDetailFilter === 'transfer'} onClick={() => selectDailyDetail('transfer')} />
           {dailyClose.personal > 0 && <CloseMetric label="Talangan pribadi" value={formatRupiah(dailyClose.personal)} hint="Klik untuk melihat catatan talangan" active={dailyDetailFilter === 'personal'} onClick={() => selectDailyDetail('personal')} />}
-          <CloseMetric label="Berat bersih × harga/kg sama" value={formatRupiah(dailyClose.samePrice.total)} tone="gold" hint={`${dailyClose.samePrice.netKg.toLocaleString('id-ID')} kg · ${dailyClose.samePrice.ids.length} catatan dengan harga/kg berulang`} active={dailyDetailFilter === 'samePrice'} onClick={() => selectDailyDetail('samePrice')} />
-          <CloseMetric label="Berat bersih × harga/kg berbeda" value={formatRupiah(dailyClose.differentPrice.total)} tone="gold" hint={`${dailyClose.differentPrice.netKg.toLocaleString('id-ID')} kg · ${dailyClose.differentPrice.ids.length} catatan dengan harga/kg unik`} active={dailyDetailFilter === 'differentPrice'} onClick={() => selectDailyDetail('differentPrice')} />
-          <CloseMetric label="Pinjaman kas (dipisah)" value={formatRupiah(dailyClose.loans)} tone="gold" hint="Klik untuk melihat catatan pinjaman" active={dailyDetailFilter === 'loans'} onClick={() => selectDailyDetail('loans')} />
+          <CloseMetric label="Kas keluar (dipisah)" value={formatRupiah(dailyClose.loans)} tone="gold" hint="Klik untuk melihat catatan kas keluar" active={dailyDetailFilter === 'loans'} onClick={() => selectDailyDetail('loans')} />
         </div>
         <div className="grid gap-3 border-t border-ink-900/8 bg-paper-50/70 p-4 sm:grid-cols-3">
           <CloseBalance label="Sisa menurut sistem" value={dailyClose.closure?.systemCashAtClose} onClick={() => selectDailyDetail('all')} active={dailyDetailFilter === 'all'} />
@@ -696,15 +673,14 @@ export default function Reports() {
       </section>}
 
       <div className="card overflow-hidden">
-        {reportKind === 'brondolan' && brondolanView === 'monthly' ? <div className="table-scroll overflow-x-auto"><table className="w-full min-w-[720px]"><thead><tr><th className="table-head">Tanggal</th><th className="table-head text-right">Jumlah catatan</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Total pembelian</th><th className="table-head text-right">Pinjaman kas</th><th className="table-head text-right">Selisih kas</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthlyRows.length ? monthlyRows.map((item) => <tr key={item.date}><td className="table-cell font-medium">{formatShortDate(item.date)}</td><td className="table-cell text-right">{item.count.toLocaleString('id-ID')}</td><td className="table-cell text-right">{item.weight.toLocaleString('id-ID')} kg</td><td className="table-cell text-right">{formatRupiah(item.purchases)}</td><td className="table-cell text-right">{formatRupiah(item.loans)}</td><td className={`table-cell text-right font-semibold ${item.cashDifference < 0 ? 'text-red-700' : item.cashDifference > 0 ? 'text-plantation-700' : 'text-ink-500'}`}>{item.cashDifference === null ? '—' : formatSignedRupiah(item.cashDifference)}</td><td className="table-cell"><button type="button" className="btn-ghost !min-h-8 !px-3 !py-1.5 text-xs" onClick={() => { setBrondolanView('daily'); setRange([item.date, item.date]); setActiveQuick(item.date === todayKey() ? 'Hari ini' : null); setDailyDetailFilter(null); setPage(1) }}>Lihat hari</button></td></tr>) : <tr><td colSpan={7} className="table-cell py-8 text-center text-sm text-ink-500">Belum ada catatan pada bulan ini.</td></tr>}</tbody></table></div> : <>
+        {reportKind === 'brondolan' && brondolanView === 'monthly' ? <div className="table-scroll overflow-x-auto"><table className="w-full min-w-[720px]"><thead><tr><th className="table-head">Tanggal</th><th className="table-head text-right">Jumlah catatan</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Total pembelian</th><th className="table-head text-right">Kas keluar</th><th className="table-head text-right">Selisih kas</th><th className="table-head">Aksi</th></tr></thead><tbody>{monthlyRows.length ? monthlyRows.map((item) => <tr key={item.date}><td className="table-cell font-medium">{formatShortDate(item.date)}</td><td className="table-cell text-right">{item.count.toLocaleString('id-ID')}</td><td className="table-cell text-right">{item.weight.toLocaleString('id-ID')} kg</td><td className="table-cell text-right">{formatRupiah(item.purchases)}</td><td className="table-cell text-right">{formatRupiah(item.loans)}</td><td className={`table-cell text-right font-semibold ${item.cashDifference < 0 ? 'text-red-700' : item.cashDifference > 0 ? 'text-plantation-700' : 'text-ink-500'}`}>{item.cashDifference === null ? 'Belum ada data selisih' : <span className={Math.abs(item.cashDifference) >= largeDifferenceLimit ? 'rounded-full bg-red-50 px-2 py-1 text-red-700' : ''}>{formatSignedRupiah(item.cashDifference)}</span>}</td><td className="table-cell"><button type="button" className="btn-ghost !min-h-8 !px-3 !py-1.5 text-xs" onClick={() => { setBrondolanView('daily'); setRange([item.date, item.date]); setActiveQuick(item.date === todayKey() ? 'Hari ini' : null); setDailyDetailFilter(null); setPage(1) }}>Lihat hari</button></td></tr>) : <tr><td colSpan={7} className="table-cell py-8 text-center text-sm text-ink-500">Belum ada catatan pada bulan ini.</td></tr>}</tbody></table></div> : <>
         {dailyDetailFilter && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-900/8 bg-plantation-50/70 px-5 py-3"><div><p className="text-sm font-semibold text-plantation-950">{detailFilterLabels[dailyDetailFilter]}</p><p className="mt-0.5 text-xs text-ink-500">{tableRows.length} catatan masuk ke perhitungan kartu ini.</p></div><button type="button" className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => { setDailyDetailFilter(null); setPage(1) }}>Tampilkan semua</button></div>}
         <div className="table-scroll">
           <table className="w-full">
             <thead>
               <tr>
                 <th className="table-head">No.</th>
-                <th className="table-head">Tanggal</th>
-                {reportKind === 'buah' ? <th className="table-head">CV</th> : <th className="table-head">Jenis catatan</th>}
+                {reportKind === 'buah' && <><th className="table-head">Tanggal</th><th className="table-head">CV</th></>}
                 <th className="table-head">Nama</th>
                 <th className="table-head">Status</th>
                 <th className="table-head">Metode pembayaran</th>
@@ -719,7 +695,7 @@ export default function Reports() {
             <tbody>
               {tableRows.length === 0 ? (
                 <tr>
-                  <td colSpan={11 + (currentUser?.role === 'owner' ? 1 : 0)} className="table-cell text-center text-ink-500 py-10">
+                  <td colSpan={(reportKind === 'buah' ? 11 : 9) + (currentUser?.role === 'owner' ? 1 : 0)} className="table-cell text-center text-ink-500 py-10">
                     Tidak ada transaksi pada rentang ini.
                   </td>
                 </tr>
@@ -727,15 +703,14 @@ export default function Reports() {
                 paginated.map(({ type, record: t }, index) => (
                   <tr key={`${type}-${t.id}`} className={type === 'loan' ? 'bg-gold-400/5' : ''}>
                     <td className="table-cell text-ink-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                    <td className="table-cell">{formatShortDate(t.date)}</td>
-                    {reportKind === 'buah' ? <td className="table-cell font-medium">{t.cv || 'Belum dipilih'}</td> : <td className="table-cell font-medium">{type === 'loan' ? <span className="rounded-full bg-gold-400/15 px-2 py-1 text-xs font-medium text-gold-700">Pinjaman Kas</span> : 'Brondolan'}</td>}
-                    <td className="table-cell">{t.name || supplierMap[t.supplierId]?.name || '—'}</td>
+                    {reportKind === 'buah' && <><td className="table-cell">{formatShortDate(t.date)}</td><td className="table-cell font-medium">{t.cv || 'Belum dipilih'}</td></>}
+                    <td className="table-cell">{t.name || supplierMap[t.supplierId]?.name || '—'}{reportKind === 'brondolan' && <span className="mt-1 block text-xs text-ink-500">{formatShortDate(t.date)} · {type === 'loan' ? cashOutCategory(t) : 'Brondolan'}</span>}</td>
                     <td className="table-cell">{type === 'loan' ? '—' : <PaymentBadge status={t.paymentStatus || 'paid'} onConfirm={() => setPaymentTarget(t)} />}</td>
                     <td className="table-cell">{type === 'loan' ? 'Bayar Kas' : t.paymentMethod === 'transfer' ? 'Transfer' : t.paymentMethod === 'personal' ? 'Talangan pribadi' : 'Kas Kebun'}</td>
                     <td className="table-cell">{type === 'loan' ? '—' : `${Number(t.grossKg ?? t.weightKg ?? 0).toLocaleString('id-ID')} kg`}</td>
                     <td className="table-cell">{type === 'loan' ? '—' : `${Number(t.netKg ?? t.weightKg ?? 0).toLocaleString('id-ID')} kg`}</td>
                     <td className="table-cell">{type === 'loan' ? '—' : formatRupiah(reportedPricePerKg(t, supplierMap, reportKind))}</td>
-                    <td className={`table-cell font-medium ${type === 'loan' ? 'text-gold-700' : ''}`}>{type === 'loan' && <span className="mb-1 block text-xs font-normal text-ink-500">Total pinjaman</span>}{formatRupiah(type === 'loan' ? t.amount : reportedTotal(t, supplierMap, reportKind))}</td>
+                    <td className={`table-cell font-medium ${type === 'loan' ? 'text-gold-700' : ''}`}>{type === 'loan' && <span className="mb-1 block text-xs font-normal text-ink-500">{cashOutCategory(t)}</span>}{formatRupiah(type === 'loan' ? t.amount : reportedTotal(t, supplierMap, reportKind))}</td>
                     <td className="table-cell text-ink-500">{type === 'loan' ? <>{t.relatedDate && <span className="mb-1 block text-xs">Tanggal terkait: {formatShortDate(t.relatedDate)}</span>}{t.reason || '—'}</> : t.note || '—'}</td>
                     {currentUser?.role === 'owner' && <td className="table-cell"><div className="flex items-center gap-1">{type === 'loan' ? <button type="button" onClick={() => openLoanEdit(t)} className="rounded-md p-2 text-ink-500 transition hover:bg-plantation-700/10 hover:text-plantation-800" title="Edit pinjaman" aria-label={`Edit pinjaman ${t.name || ''}`}><Pencil size={16} /></button> : <button type="button" onClick={() => openEdit(t)} className="rounded-md p-2 text-ink-500 transition hover:bg-plantation-700/10 hover:text-plantation-800" title="Edit catatan" aria-label={`Edit catatan ${t.name || 'transaksi'}`}><Pencil size={16} /></button>}<button type="button" onClick={() => { setDeleteTarget({ type, record: t }); setDeleteError('') }} className="rounded-md p-2 text-ink-500 transition hover:bg-red-50 hover:text-red-700" title={type === 'loan' ? 'Hapus pinjaman kas' : 'Hapus pembelian'} aria-label={`Hapus ${type === 'loan' ? 'pinjaman' : 'pembelian'} ${t.name || ''}`}><Trash2 size={16} /></button></div></td>}
                   </tr>
@@ -747,6 +722,29 @@ export default function Reports() {
         {tableRows.length > PAGE_SIZE && <Pagination page={page} pages={pageCount} setPage={setPage} />}
         </>}
       </div>
+      {brondolanProfit && <section className="mb-6 overflow-hidden rounded-2xl border border-plantation-900/10 bg-white shadow-soft">
+        <div className="border-b border-ink-900/8 bg-gradient-to-r from-plantation-50 to-white px-5 py-4">
+          <h2 className="font-display text-lg text-plantation-950">Perhitungan keuntungan brondolan</h2>
+          <p className="mt-1 text-xs text-ink-500">Tanggal {formatShortDate(range[0])} · (Kojek)/(Armini): berat bersih × 20 · lainnya: berat bersih × 30</p>
+        </div>
+        <div className="table-scroll overflow-x-auto">
+          <table className="w-full min-w-[620px]">
+            <thead><tr><th className="table-head">Nama</th><th className="table-head text-right">Berat bersih</th><th className="table-head text-right">Pengali</th><th className="table-head text-right">Hasil hitung</th></tr></thead>
+            <tbody>
+              {brondolanProfit.rows.length ? brondolanProfit.rows.map(({ record, name, netKg, multiplier, amount }) => <tr key={record.id}>
+                <td className="table-cell font-medium">{name}</td><td className="table-cell text-right">{netKg.toLocaleString('id-ID')} kg</td><td className="table-cell text-right">× {multiplier}</td><td className="table-cell text-right font-medium">{formatRupiah(amount)}</td>
+              </tr>) : <tr><td colSpan={4} className="table-cell py-6 text-center text-sm text-ink-500">Belum ada catatan brondolan pada tanggal ini.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="grid gap-2 bg-paper-50 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ProfitLine label="Total hasil sebelum potongan" value={formatRupiah(brondolanProfit.gross)} />
+          <ProfitLine label="Potongan 10%" value={`− ${formatRupiah(brondolanProfit.deduction)}`} />
+          <ProfitLine label="Hasil setelah potongan" value={formatRupiah(brondolanProfit.afterDeduction)} />
+          <ProfitLine label="Keuntungan akhir ÷ 2" value={formatRupiah(brondolanProfit.final)} highlight />
+        </div>
+      </section>}
+
       <Modal open={!!cashEditTarget} onClose={() => { setCashEditTarget(null); setCashEditValue(''); setCashEditError('') }} title="Koreksi hitungan kas admin">
         {cashEditTarget && <form onSubmit={saveCashCountEdit} className="space-y-4">
           <p className="text-sm leading-relaxed text-ink-600">Koreksi uang fisik yang dicatat admin untuk <b>{formatShortDate(cashEditTarget.date)}</b>. Sisa menurut sistem tetap, sedangkan selisih kas dan rekap total akan dihitung ulang.</p>
@@ -783,11 +781,11 @@ export default function Reports() {
       <Modal open={!!pendingEdit} onClose={() => setPendingEdit(null)} title="Konfirmasi perubahan pembelian">
         {pendingEdit && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Periksa perubahan catatan <b>{pendingEdit.transaction.name || '—'}</b>.</p><div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-paper-50 p-4 text-sm"><div><p className="text-xs text-ink-500">Tanggal sebelumnya</p><b>{formatShortDate(pendingEdit.transaction.date)}</b></div><div><p className="text-xs text-ink-500">Tanggal baru</p><b>{formatShortDate(pendingEdit.patch.date)}</b></div><div><p className="text-xs text-ink-500">Nominal sebelumnya</p><b>{formatRupiah(reportedPurchaseTotal(pendingEdit.transaction, supplierMap, reportKind))}</b></div><div><p className="text-xs text-ink-500">Nominal baru</p><b>{formatRupiah(reportedPurchaseTotal({ ...pendingEdit.transaction, ...pendingEdit.patch, total: Math.round(Number(pendingEdit.patch.netKg) * Number(pendingEdit.patch.pricePerKg)) }, supplierMap, reportKind))}</b></div><div className="col-span-2 border-t border-ink-900/10 pt-3"><p className="text-xs text-ink-500">Nama penjual</p><b>{pendingEdit.patch.name}</b></div></div>{editError && <p role="alert" className="text-sm text-red-700">{editError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setPendingEdit(null); setEditError('') }}>Kembali</button><button type="button" className="btn-primary" onClick={confirmEdit}><Save size={16} /> Konfirmasi perubahan</button></div></div>}
       </Modal>
-      <Modal open={!!loanEditTarget && !pendingLoanEdit} onClose={() => { setLoanEditTarget(null); setLoanEditForm(null); setLoanEditError('') }} title="Edit pinjaman kas">
-        {loanEditForm && <form onSubmit={saveLoanEdit} className="space-y-4"><p className="text-sm text-ink-600">Perubahan pinjaman akan langsung tersimpan dan memperbarui saldo kas pada tanggal terkait.</p><div className="grid gap-4 sm:grid-cols-2"><Field label="Tanggal kas dipotong"><input type="date" className="input" value={loanEditForm.date} onChange={(event) => setLoanEditForm({ ...loanEditForm, date: event.target.value })} /></Field><Field label="Nama peminjam"><input className="input" value={loanEditForm.name} onChange={(event) => setLoanEditForm({ ...loanEditForm, name: event.target.value })} /></Field><Field label="Nominal (Rp)"><input type="number" min="1" step="1" className="input" value={loanEditForm.amount} onChange={(event) => setLoanEditForm({ ...loanEditForm, amount: event.target.value })} /></Field><Field label="Alasan / catatan"><input className="input" value={loanEditForm.reason} onChange={(event) => setLoanEditForm({ ...loanEditForm, reason: event.target.value })} /></Field></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setLoanEditTarget(null)}>Batal</button><button type="submit" className="btn-primary"><Save size={16} /> Simpan</button></div></form>}
+      <Modal open={!!loanEditTarget && !pendingLoanEdit} onClose={() => { setLoanEditTarget(null); setLoanEditForm(null); setLoanEditError('') }} title="Edit kas keluar">
+        {loanEditForm && <form onSubmit={saveLoanEdit} className="space-y-4"><p className="text-sm text-ink-600">Perubahan pinjaman akan langsung tersimpan dan memperbarui saldo kas pada tanggal terkait.</p><div className="grid gap-4 sm:grid-cols-2"><Field label="Tanggal kas dipotong"><input type="date" className="input" value={loanEditForm.date} onChange={(event) => setLoanEditForm({ ...loanEditForm, date: event.target.value })} /></Field><Field label="Nama penerima"><input className="input" value={loanEditForm.name} onChange={(event) => setLoanEditForm({ ...loanEditForm, name: event.target.value })} /></Field><Field label="Nominal (Rp)"><input type="number" min="1" step="1" className="input" value={loanEditForm.amount} onChange={(event) => setLoanEditForm({ ...loanEditForm, amount: event.target.value })} /></Field><Field label="Alasan / catatan"><input className="input" value={loanEditForm.reason} onChange={(event) => setLoanEditForm({ ...loanEditForm, reason: event.target.value })} /></Field></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setLoanEditTarget(null)}>Batal</button><button type="submit" className="btn-primary"><Save size={16} /> Simpan</button></div></form>}
       </Modal>
-      <Modal open={!!pendingLoanEdit} onClose={() => setPendingLoanEdit(null)} title="Konfirmasi perubahan pinjaman">
-        {pendingLoanEdit && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Periksa perubahan pinjaman <b>{pendingLoanEdit.loan.name}</b>.</p><div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-paper-50 p-4 text-sm"><div><p className="text-xs text-ink-500">Tanggal sebelumnya</p><b>{formatShortDate(pendingLoanEdit.loan.date)}</b></div><div><p className="text-xs text-ink-500">Tanggal baru</p><b>{formatShortDate(pendingLoanEdit.patch.date)}</b></div><div><p className="text-xs text-ink-500">Nominal sebelumnya</p><b>{formatRupiah(pendingLoanEdit.loan.amount)}</b></div><div><p className="text-xs text-ink-500">Nominal baru</p><b>{formatRupiah(parseNumber(pendingLoanEdit.patch.amount))}</b></div><div className="col-span-2 border-t border-ink-900/10 pt-3"><p className="text-xs text-ink-500">Nama peminjam</p><b>{pendingLoanEdit.patch.name}</b></div></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setPendingLoanEdit(null); setLoanEditError('') }}>Kembali</button><button type="button" className="btn-primary" onClick={confirmLoanEdit}><Save size={16} /> Konfirmasi perubahan</button></div></div>}
+      <Modal open={!!pendingLoanEdit} onClose={() => setPendingLoanEdit(null)} title="Konfirmasi perubahan kas keluar">
+        {pendingLoanEdit && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Periksa perubahan kas keluar <b>{pendingLoanEdit.loan.name}</b>.</p><div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-paper-50 p-4 text-sm"><div><p className="text-xs text-ink-500">Tanggal sebelumnya</p><b>{formatShortDate(pendingLoanEdit.loan.date)}</b></div><div><p className="text-xs text-ink-500">Tanggal baru</p><b>{formatShortDate(pendingLoanEdit.patch.date)}</b></div><div><p className="text-xs text-ink-500">Nominal sebelumnya</p><b>{formatRupiah(pendingLoanEdit.loan.amount)}</b></div><div><p className="text-xs text-ink-500">Nominal baru</p><b>{formatRupiah(parseNumber(pendingLoanEdit.patch.amount))}</b></div><div className="col-span-2 border-t border-ink-900/10 pt-3"><p className="text-xs text-ink-500">Nama penerima</p><b>{pendingLoanEdit.patch.name}</b></div></div>{loanEditError && <p role="alert" className="text-sm text-red-700">{loanEditError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => { setPendingLoanEdit(null); setLoanEditError('') }}>Kembali</button><button type="button" className="btn-primary" onClick={confirmLoanEdit}><Save size={16} /> Konfirmasi perubahan</button></div></div>}
       </Modal>
       <Modal open={!!deleteTarget} onClose={() => { setDeleteTarget(null); setDeleteError('') }} title={deleteTarget?.type === 'loan' ? 'Hapus pinjaman kas' : 'Hapus catatan pembelian'}>
         {deleteTarget && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Yakin menghapus {deleteTarget.type === 'loan' ? 'pinjaman kas' : 'catatan pembelian'} <b>{deleteTarget.record.name || 'ini'}</b> tanggal <b>{formatShortDate(deleteTarget.record.date)}</b> senilai <b>{formatRupiah(deleteTarget.type === 'loan' ? deleteTarget.record.amount : reportedPurchaseTotal(deleteTarget.record, supplierMap, reportKind))}</b>? {deleteTarget.type === 'loan' ? 'Saldo kas akan dihitung ulang.' : 'Catatan akan dibatalkan dan tidak ditampilkan di laporan.'}</p>{deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setDeleteTarget(null)}>Batal</button><button type="button" className="btn-danger" onClick={confirmDelete}><Trash2 size={16} /> Hapus</button></div></div>}

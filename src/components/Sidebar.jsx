@@ -16,7 +16,7 @@ const ADMIN_LINKS = [
 const OWNER_LINKS = [
   { to: '/owner', label: 'Ringkasan', icon: LayoutGrid, end: true },
   { to: '/owner/batu', label: 'Stok Batu', icon: Mountain },
-  { to: `/owner/laporan/${defaultPurchaseKind}`, label: 'Laporan', icon: ClipboardList, children: [...(SHOW_FRUIT_PURCHASES ? [{ to: '/owner/laporan/buah', label: 'Buah' }] : []), { to: '/owner/laporan/brondolan', label: 'Brondolan' }, { to: '/owner/laporan/pinjaman', label: 'Pinjaman Kas' }] },
+  { to: `/owner/laporan/${defaultPurchaseKind}`, label: 'Laporan', icon: ClipboardList, children: [...(SHOW_FRUIT_PURCHASES ? [{ to: '/owner/laporan/buah', label: 'Buah' }] : []), { to: '/owner/laporan/brondolan', label: 'Brondolan' }, { to: '/owner/laporan/pinjaman', label: 'Kas Keluar' }] },
   { to: '/owner/operasional', label: 'Operasional Kebun', icon: CalendarDays },
   { to: '/owner/kebun-pribadi', label: 'Kebun', icon: Sprout },
   { to: '/owner/getah', label: 'Getah', icon: Droplets },

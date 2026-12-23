@@ -4,6 +4,14 @@ export function calculateBrondolanNetKg(grossKg, deductionPercent) {
   return Math.max(0, gross - Math.round(gross * percent / 100))
 }
 
+// Tarif tambahan per kg untuk pembelian brondolan BARU, disimpan di catatannya.
+// Armini dan Harmini orang yang sama; nama berakhiran (Armini) atau (Kojek) ikut aturan ini.
+// Catatan lama tidak memakai fungsi ini supaya total dan saldo kas lama tidak bergeser.
+export function newPurchaseAdjustment(name, supplierTariff = null) {
+  if (supplierTariff !== null && supplierTariff !== undefined && supplierTariff !== '') return Number(supplierTariff) || 0
+  return /\bh?armini\b|\(\s*kojek\s*\)/i.test(String(name || '')) ? 10 : null
+}
+
 export function reportedPurchasePrice(record, supplierMap = {}, reportKind = 'buah') {
   const name = String(record.name || supplierMap[record.supplierId]?.name || '').trim().toLocaleLowerCase('id-ID')
   const hasRecordedAdjustment = record.priceAdjustmentPerKg !== null

@@ -17,7 +17,7 @@ import {
 } from '../../lib/dateUtils'
 import { PAGE_SIZE, Pagination } from './PurchaseDetails'
 import StatCard from '../../components/StatCard'
-import { reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
+import { newPurchaseAdjustment, reportedPurchasePrice, reportedPurchaseTotal } from '../../lib/purchaseCalculations'
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
 import { formatKgInput, numberToInput } from '../../lib/kgUtils'
 import { cashOutCategory } from '../../lib/cashOut'
@@ -409,6 +409,11 @@ export default function Reports() {
       netKg,
       pricePerKg,
       note: editForm.note.trim(),
+    }
+    // Tarif yang tersimpan di catatan mengikuti nama; bila nama diganti, tentukan ulang.
+    if (reportKind === 'brondolan' && typeof editTarget.priceAdjustmentPerKg === 'number' && patch.name !== editTarget.name) {
+      const supplier = Object.values(supplierMap).find((item) => item.name?.trim().toLowerCase() === patch.name.toLowerCase())
+      patch.priceAdjustmentPerKg = newPurchaseAdjustment(patch.name, supplier?.priceAdjustmentPerKg)
     }
     setPendingEdit({ transaction: editTarget, patch })
   }

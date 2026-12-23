@@ -8,7 +8,7 @@ import { parseKgInput } from '../lib/kgUtils'
 import { parseRupiahInput } from '../lib/currencyInput'
 import { calculateFarmHarvest } from '../lib/farmCalculations'
 import { calculateStoneStockCost } from '../lib/stoneCalculations'
-import { reportedPurchaseTotal } from '../lib/purchaseCalculations'
+import { newPurchaseAdjustment, reportedPurchaseTotal } from '../lib/purchaseCalculations'
 import { cashOutCategory } from '../lib/cashOut'
 
 const DataContext = createContext(null)
@@ -1009,12 +1009,11 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     const grossKg = Number(tx.grossKg ?? tx.weightKg) || 0
     const netKg = Number(tx.netKg ?? tx.weightKg) || 0
     const isBrondolan = (tx.kind || 'buah') === 'brondolan'
-    const legacyHarminiAdjustment = isBrondolan && String(tx.name || '').toLocaleLowerCase('id-ID').includes('harmini') ? 10 : 0
-    const adjustment = !isBrondolan ? 0 : tx.priceAdjustmentPerKg === null || tx.priceAdjustmentPerKg === undefined || tx.priceAdjustmentPerKg === '' ? legacyHarminiAdjustment : Number(tx.priceAdjustmentPerKg) || 0
-    const total = Math.round(netKg * (Number(tx.pricePerKg) + adjustment))
+    const adjustment = isBrondolan ? newPurchaseAdjustment(tx.name, tx.priceAdjustmentPerKg) : null
+    const total = Math.round(netKg * (Number(tx.pricePerKg) + (adjustment || 0)))
     const countToday = transactions.filter((item) => item.date === tx.date).length + 1
     const generatedNota = `PB-${tx.date.replaceAll('-', '')}-${String(countToday).padStart(3, '0')}`
-    const record = { id: `t-${Date.now()}`, status: 'open', ...tx, grossKg, netKg, weightKg: netKg, total, notaNumber: generatedNota, createdAt: new Date().toISOString() }
+    const record = { id: `t-${Date.now()}`, status: 'open', ...tx, ...(isBrondolan ? { priceAdjustmentPerKg: adjustment } : {}), grossKg, netKg, weightKg: netKg, total, notaNumber: generatedNota, createdAt: new Date().toISOString() }
     setTransactions((prev) => [record, ...prev])
     addAuditLog({ action: 'Mencatat pembelian', actorId: tx.adminId, transactionId: record.id, detail: `${record.notaNumber}: kotor ${grossKg.toLocaleString('id-ID')} kg, bersih ${netKg.toLocaleString('id-ID')} kg` })
     return record

@@ -75,6 +75,10 @@ Setelah versi aplikasi yang sesuai diterbitkan, tinjau lalu jalankan `supabase/s
 
 ## Catatan
 
+### Undang admin lewat aplikasi
+
+Fitur Kelola Admin cloud memanggil `supabase/functions/invite-admin`. Fungsi memvalidasi access token pengguna, membaca role dari `profiles`, dan hanya menerima role `owner` sebelum mengirim undangan Auth serta membuat profil admin. Fungsi membutuhkan secret `SUPABASE_SERVICE_ROLE_KEY` di environment Edge Functions Supabase; jangan pernah membuat variabel `VITE_` untuk secret tersebut. Deploy fungsi secara manual setelah memeriksa domain redirect undangan pada pengaturan Auth proyek. Perubahan ini belum dijalankan ke proyek Supabase.
+
 - Saat owner pertama kali login, data lama dari localStorage pada perangkat itu digabungkan sekali ke cloud. Baris cloud dengan ID yang sama akan dipertahankan. Lakukan login pertama di perangkat yang menyimpan data lama yang ingin dipindahkan; jangan hapus data browser sebelum proses ini selesai.
 - Supabase Auth menyimpan email dan password. Setelah Edge Function username login diterbitkan, pengguna tidak perlu mengetik email di halaman login. Akun demo lokal bukan akun cloud; buat kredensial baru untuk owner dan admin.
 - RLS di `schema.sql` membatasi pembacaan ke anggota aktif dan membatasi koleksi yang bisa ditulis admin. Jangan menonaktifkan RLS.

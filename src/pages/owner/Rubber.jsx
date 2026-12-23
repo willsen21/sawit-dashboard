@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download, Droplets, Eye, FileSpreadsheet, FileText, Pencil, Plus, Scale, Trash2, X } from 'lucide-react'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
@@ -31,6 +31,7 @@ const factorySaleDate = (sale) => {
   const localDate = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/)
   return localDate ? `${localDate[3]}-${String(localDate[2]).padStart(2, '0')}-${String(localDate[1]).padStart(2, '0')}` : ''
 }
+const configuredManagerName = () => window.localStorage.getItem('kebunkas_rubber_manager_name')?.trim() || 'Pengurus (nama belum diisi)'
 
 const saleExpenseAmount = (sale) => Number.isFinite(Number(sale.expenseTotal))
   ? Number(sale.expenseTotal)
@@ -75,7 +76,7 @@ function splitAmong(total, names) {
 function incomeDistribution(netIncome, managerWage = 0, crop = 'hasil bersih') {
   const roundedNetIncome = Math.round(Number(netIncome) || 0)
   return [
-    { name: 'no name', amount: Math.round(Number(managerWage) || 0), basis: 'Upah pengurus 10%' },
+    { name: configuredManagerName(), amount: Math.round(Number(managerWage) || 0), basis: 'Upah pengurus 10%' },
     ...splitAmong(roundedNetIncome, ['Andi', 'Pendi']).map(([name, amount]) => ({ name, amount, basis: `50% dari ${crop}` })),
   ]
 }
@@ -127,7 +128,7 @@ function exportCsv(records, factorySales, date) {
     ['Total pengeluaran pabrik', totalExpenses],
     ['Pembelian getah dibayar (bagian 1/2)', totalPurchasePaid],
     ['Dasar upah getah', factoryDistribution.wageBase],
-    ['Upah pengurus getah · no name (10%)', factoryDistribution.managerWage],
+    [`Upah pengurus getah · ${configuredManagerName()} (10%)`, factoryDistribution.managerWage],
     ['Total bersih pembagian getah', totalNet],
     [], ['PEMBELIAN GETAH'], purchaseHeaders, ...purchaseRows,
     ['TOTAL PEMBELIAN', '', ...Array(bagCount).fill(''), '', records.reduce((sum, record) => sum + Number(record.totalWeightKg || 0), 0), '', records.reduce((sum, record) => sum + Number(record.deductionKg || 0), 0), records.reduce((sum, record) => sum + Number(record.payableWeightKg || 0), 0), '', totalPurchases, totalPurchasePaid],
@@ -159,7 +160,7 @@ function exportPalmCsv(date, palmReport) {
     ...palm.expenses.map((item) => [item.description || '—', item.amount]),
     ['TOTAL PENGELUARAN SAWIT', palm.expenseTotal],
     ['Pemakaian utama', palm.primaryUse], ['Dasar upah', palm.wageBase],
-    ['Upah pengurus · no name (10%)', palm.managerWage],
+    [`Upah pengurus · ${configuredManagerName()} (10%)`, palm.managerWage],
     ['Pemakaian tambahan', palm.additionalUseTotal], ['Hasil akhir sawit', palm.net],
     [], ['PEMBAGIAN HASIL BERSIH SAWIT'], ['Penerima', 'Pembagian', 'Nominal (Rp)'],
     ...incomeDistribution(palm.net, palm.managerWage, 'hasil bersih sawit').map((item) => [item.name, item.basis, item.amount]),
@@ -202,7 +203,7 @@ function exportPdf(records, factorySales, date) {
     body: [
       ['Pembelian getah kotor', formatRupiah(totalPurchases), 'Pembelian getah dibayar (bagian 1/2)', formatRupiah(totalHalf)],
       ['Penjualan pabrik', formatRupiah(totalGross), 'Pengeluaran pabrik', `- ${formatRupiah(totalExpenses)}`],
-      ['Upah pengurus · no name (10%)', formatRupiah(factoryDistribution.managerWage), 'Dasar upah', formatRupiah(factoryDistribution.wageBase)],
+      [`Upah pengurus · ${configuredManagerName()} (10%)`, formatRupiah(factoryDistribution.managerWage), 'Dasar upah', formatRupiah(factoryDistribution.wageBase)],
       ['Berat kotor - bersih', `${kg(totalWeight)} - ${kg(totalNetWeight)}`, 'Luas lahan', '47,92 hektar'],
       ['Total bersih pembagian getah', formatRupiah(totalFactoryNet), '', ''],
     ],
@@ -296,7 +297,7 @@ function exportPdf(records, factorySales, date) {
       ['Pemakaian utama', `- ${formatRupiah(factoryDistribution.primaryUse)}`],
       ['Pembelian getah hari ini (bagian 1/2 yang dibayar)', `- ${formatRupiah(factoryDistribution.purchaseTotal)}`],
       ['Dasar upah (hasil - pemakaian utama - pembayaran getah)', formatRupiah(factoryDistribution.wageBase)],
-      ['Upah pengurus · no name (10%)', `- ${formatRupiah(factoryDistribution.managerWage)}`],
+      [`Upah pengurus · ${configuredManagerName()} (10%)`, `- ${formatRupiah(factoryDistribution.managerWage)}`],
       ['Pemakaian tambahan', factoryDistribution.additionalUseTotal > 0 ? `- ${formatRupiah(factoryDistribution.additionalUseTotal)}` : formatRupiah(0)],
       ['Hasil akhir getah', formatRupiah(totalFactoryNet)],
     ],
@@ -402,7 +403,7 @@ function exportPalmPdf(date, palmReport) {
       ['Total hasil sawit', formatRupiah(palm.gross)],
       ['Pemakaian utama', `- ${formatRupiah(palm.primaryUse)}`],
       ['Dasar upah (hasil - pemakaian utama)', formatRupiah(palm.wageBase)],
-      ['Upah pengurus · no name (10%)', `- ${formatRupiah(palm.managerWage)}`],
+      [`Upah pengurus · ${configuredManagerName()} (10%)`, `- ${formatRupiah(palm.managerWage)}`],
       ['Pemakaian tambahan', palm.additionalUseTotal > 0 ? `- ${formatRupiah(palm.additionalUseTotal)}` : formatRupiah(0)],
       ['Hasil akhir sawit', formatRupiah(palm.net)],
     ],
@@ -464,9 +465,12 @@ export default function Rubber() {
   const [rubberRangeEnd, setRubberRangeEnd] = useState(today)
   const [palmRangeStart, setPalmRangeStart] = useState(monthStart)
   const [palmRangeEnd, setPalmRangeEnd] = useState(today)
-  const [selectedDate, setSelectedDate] = useState(today)
-  const [selectedFactoryDate, setSelectedFactoryDate] = useState(today)
-  const [reportDate, setReportDate] = useState(today)
+  const latestRecordDate = [...rubberRecords].map((record) => record.date).filter(Boolean).sort().at(-1) || today
+  const latestFactoryDate = [...rubberFactorySales].map(factorySaleDate).filter(Boolean).sort().at(-1) || today
+  const [selectedDate, setSelectedDate] = useState(latestRecordDate)
+  const [selectedFactoryDate, setSelectedFactoryDate] = useState(latestFactoryDate)
+  const [reportDate, setReportDate] = useState(latestFactoryDate)
+  const [managerName, setManagerName] = useState(configuredManagerName)
   const [palmReports, setPalmReports] = useState(() => loadItem('palmReports', {}))
   const [palmDrafts, setPalmDrafts] = useState(() => loadItem('palmReportDrafts', {}))
   const [palmFormOpen, setPalmFormOpen] = useState(true)
@@ -475,6 +479,8 @@ export default function Rubber() {
   const [activeRubberSection, setActiveRubberSection] = useState('records')
 
   const records = useMemo(() => [...rubberRecords].sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt))), [rubberRecords])
+  useEffect(() => { if (records.length && (selectedDate === today || !records.some((record) => record.date === selectedDate))) setSelectedDate(latestRecordDate) }, [records.length, latestRecordDate, selectedDate, today])
+  useEffect(() => { if (rubberFactorySales.length && (selectedFactoryDate === today || !rubberFactorySales.some((sale) => factorySaleDate(sale) === selectedFactoryDate))) { setSelectedFactoryDate(latestFactoryDate); setReportDate(latestFactoryDate) } }, [rubberFactorySales.length, latestFactoryDate, selectedFactoryDate, today])
   const totalWeight = records.reduce((sum, item) => sum + Number(item.totalWeightKg || 0), 0)
   const totalNetWeight = records.reduce((sum, item) => sum + Number(item.payableWeightKg || 0), 0)
   const totalFactoryNetIncome = factoryNetAcrossDates(rubberFactorySales, rubberRecords)
@@ -657,6 +663,8 @@ export default function Rubber() {
       {activeSection === 'rubber' && !formOpen && <button type="button" className="btn-primary" onClick={openCreate}><Plus size={17} /> Catat getah</button>}
     </header>
 
+    <section className="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-ink-900/10 bg-white px-4 py-3"><label className="min-w-52 flex-1 text-xs font-medium text-ink-600">Nama pengurus untuk laporan Getah dan Sawit<input className="input mt-1" value={managerName} onChange={(event) => setManagerName(event.target.value)} placeholder="Nama pengurus" /></label><button type="button" className="btn-ghost" onClick={() => { const value = managerName.trim(); if (value) window.localStorage.setItem('kebunkas_rubber_manager_name', value); else window.localStorage.removeItem('kebunkas_rubber_manager_name'); setManagerName(value || 'Pengurus (nama belum diisi)'); setNotice('Nama pengurus laporan disimpan di perangkat ini.') }}>Simpan nama</button></section>
+
     {notice && <div role="status" className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-plantation-700/15 bg-plantation-700/5 px-4 py-3 text-sm text-plantation-900"><span className="flex items-center gap-2"><Check size={16} />{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Tutup pemberitahuan"><X size={16} /></button></div>}
 
     {activeSection === 'rubber' ? <section className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -665,7 +673,7 @@ export default function Rubber() {
       <SummaryCard icon={<Scale size={18} />} label="Berat bersih" value={kg(totalNetWeight)} detail="Sesudah potongan dan pembulatan" />
       <SummaryCard icon={<CalendarDays size={18} />} label="Catatan hari ini" value={todayRecords.length.toLocaleString('id-ID')} detail={kg(todayRecords.reduce((sum, item) => sum + Number(item.totalWeightKg || 0), 0))} />
       <SummaryCard icon={<CircleDollarSign size={18} />} label="Total bersih pembagian" value={formatRupiah(totalFactoryNetIncome)} detail="Akumulasi penjualan pabrik setelah pengeluaran" accent />
-    </section> : <section className="mb-6 grid gap-3 sm:grid-cols-2"><SummaryCard icon={<Scale size={18} />} label={`Hasil sawit · ${formatShortDate(reportDate)}`} value={formatRupiah(palm.gross)} detail="Buah, brondol, dan ketek" /><SummaryCard icon={<CircleDollarSign size={18} />} label="Hasil akhir sawit" value={formatRupiah(palm.net)} detail={`Setelah pengeluaran dan upah no name ${formatRupiah(palm.managerWage)}`} accent /></section>}
+    </section> : <section className="mb-6 grid gap-3 sm:grid-cols-2"><SummaryCard icon={<Scale size={18} />} label={`Hasil sawit · ${formatShortDate(reportDate)}`} value={formatRupiah(palm.gross)} detail="Buah, brondol, dan ketek" /><SummaryCard icon={<CircleDollarSign size={18} />} label="Hasil akhir sawit" value={formatRupiah(palm.net)} detail={`Setelah pengeluaran dan upah ${managerName} ${formatRupiah(palm.managerWage)}`} accent /></section>}
 
     <nav className="card mb-4 grid grid-cols-2 gap-2 p-2" role="tablist" aria-label="Pilih jenis laporan">
       {[
@@ -716,8 +724,8 @@ export default function Rubber() {
         </div>
       </div>
       <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-        <div className="mb-3"><h3 className="font-display text-lg text-plantation-950">Pembagian hasil bersih getah · {formatShortDate(reportDate)}</h3><p className="mt-1 text-xs text-ink-500">Upah pengurus no name 10% dihitung dari hasil pabrik setelah pemakaian utama. Sisa hasil akhir dibagi rata untuk Andi dan Pendi.</p></div>
-        <div className="mb-4 rounded-xl bg-paper-50 p-4"><div className="space-y-2"><CalcLine label="Penjualan kotor pabrik" value={formatRupiah(exportFactoryDistribution.gross)} dark /><CalcLine label="Pemakaian utama" value={`− ${formatRupiah(exportFactoryDistribution.primaryUse)}`} dark /><CalcLine label="Pembelian getah hari ini · bagian 1/2 yang dibayar" value={`− ${formatRupiah(exportFactoryDistribution.purchaseTotal)}`} dark /><CalcLine label="Dasar upah (hasil - pemakaian utama - pembayaran getah)" value={formatRupiah(exportFactoryDistribution.wageBase)} dark /><CalcLine label="Upah pengurus · no name (10%)" value={`− ${formatRupiah(exportFactoryDistribution.managerWage)}`} dark /><CalcLine label="Pemakaian tambahan" value={exportFactoryDistribution.additionalUseTotal > 0 ? `− ${formatRupiah(exportFactoryDistribution.additionalUseTotal)}` : formatRupiah(0)} dark /><div className="border-t border-ink-900/10 pt-2"><CalcLine label="Hasil akhir getah" value={formatRupiah(exportFactoryNet)} dark strong /></div></div></div>
+        <div className="mb-3"><h3 className="font-display text-lg text-plantation-950">Pembagian hasil bersih getah · {formatShortDate(reportDate)}</h3><p className="mt-1 text-xs text-ink-500">Upah pengurus {managerName} 10% dihitung dari hasil pabrik setelah pemakaian utama. Sisa hasil akhir dibagi rata untuk Andi dan Pendi.</p></div>
+        <div className="mb-4 rounded-xl bg-paper-50 p-4"><div className="space-y-2"><CalcLine label="Penjualan kotor pabrik" value={formatRupiah(exportFactoryDistribution.gross)} dark /><CalcLine label="Pemakaian utama" value={`− ${formatRupiah(exportFactoryDistribution.primaryUse)}`} dark /><CalcLine label="Pembelian getah hari ini · bagian 1/2 yang dibayar" value={`− ${formatRupiah(exportFactoryDistribution.purchaseTotal)}`} dark /><CalcLine label="Dasar upah (hasil - pemakaian utama - pembayaran getah)" value={formatRupiah(exportFactoryDistribution.wageBase)} dark /><CalcLine label={`Upah pengurus · ${managerName} (10%)`} value={`− ${formatRupiah(exportFactoryDistribution.managerWage)}`} dark /><CalcLine label="Pemakaian tambahan" value={exportFactoryDistribution.additionalUseTotal > 0 ? `− ${formatRupiah(exportFactoryDistribution.additionalUseTotal)}` : formatRupiah(0)} dark /><div className="border-t border-ink-900/10 pt-2"><CalcLine label="Hasil akhir getah" value={formatRupiah(exportFactoryNet)} dark strong /></div></div></div>
         <div className="table-scroll overflow-x-auto"><table className="w-full min-w-[420px]"><thead><tr><th className="table-head">Penerima</th><th className="table-head">Bagian</th><th className="table-head text-right">Nominal</th></tr></thead><tbody>
           {distribution.map((item) => <tr key={item.name}><td className="table-cell font-medium">{item.name}</td><td className="table-cell">{item.basis}</td><td className="table-cell text-right font-semibold">{formatRupiah(item.amount)}</td></tr>)}
         </tbody></table></div>
@@ -748,7 +756,7 @@ export default function Rubber() {
             {palmExpenseInputs.length ? palmExpenseInputs.map((expense, index) => <tr key={index}><td className="table-cell"><input className="input" aria-label="Keperluan pengeluaran sawit" placeholder="Contoh: upah, pupuk, transport" value={expense.description} onChange={(event) => updatePalmReport({ expenses: palmExpenseInputs.map((item, itemIndex) => itemIndex === index ? { ...item, description: event.target.value } : item) })} /></td><td className="table-cell"><input className="input text-right" inputMode="numeric" aria-label="Nominal pengeluaran sawit" placeholder="0" value={expense.amount} onChange={(event) => updatePalmReport({ expenses: palmExpenseInputs.map((item, itemIndex) => itemIndex === index ? { ...item, amount: formatRupiahInput(event.target.value) } : item) })} /></td><td className="table-cell"><button type="button" className="rounded-lg p-2 text-ink-400 hover:bg-red-50 hover:text-red-700" aria-label={`Hapus pengeluaran ${index + 1}`} onClick={() => updatePalmReport({ expenses: palmExpenseInputs.filter((_, itemIndex) => itemIndex !== index) })}><Trash2 size={16} /></button></td></tr>) : <tr><td colSpan={3} className="table-cell py-5 text-center text-sm text-ink-400">Belum ada pengeluaran untuk tanggal ini.</td></tr>}
           </tbody><tfoot><tr className="bg-paper-100/70"><td className="table-cell font-semibold">Total pengeluaran</td><td className="table-cell text-right font-semibold">{formatRupiah(palm.expenseTotal)}</td><td /></tr></tfoot></table></div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-plantation-950 px-4 py-3 text-white"><span className="text-sm text-white/75">Hasil akhir sawit setelah pengeluaran dan upah no name 10% ({formatRupiah(palm.managerWage)})</span><strong className="font-display text-xl">{formatRupiah(palm.net)}</strong></div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-plantation-950 px-4 py-3 text-white"><span className="text-sm text-white/75">Hasil akhir sawit setelah pengeluaran dan upah {managerName} 10% ({formatRupiah(palm.managerWage)})</span><strong className="font-display text-xl">{formatRupiah(palm.net)}</strong></div>
         <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" onClick={savePalmReport}><Check size={16} /> Simpan laporan sawit</button></div>
       </div>}
       <div className="border-t border-ink-900/8 px-5 py-5 sm:px-6">
@@ -762,7 +770,7 @@ export default function Rubber() {
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"><Field label="Dari tanggal"><input type="date" className="input" value={palmRangeStart} onChange={(event) => setPalmRangeStart(event.target.value)} /></Field><Field label="Sampai tanggal"><input type="date" className="input" value={palmRangeEnd} onChange={(event) => setPalmRangeEnd(event.target.value)} /></Field><div className="rounded-xl bg-plantation-950 px-4 py-3 text-white"><p className="text-xs text-white/65">Total berat bersih</p><p className="mt-1 font-display text-xl">{kg(palmRangeNetKg)}</p></div><div className="rounded-xl bg-plantation-700/8 px-4 py-3 text-plantation-950"><p className="text-xs text-ink-500">Hasil akhir bersih</p><p className="mt-1 font-display text-xl">{formatRupiah(palmRangeNetAmount)}</p></div></div>
         {!palmRangeValid ? <p className="py-5 text-sm text-red-700">Tanggal awal harus sebelum atau sama dengan tanggal akhir.</p> : <div className="table-scroll overflow-x-auto"><table className="w-full min-w-[920px]"><thead><tr><th className="table-head">Tanggal</th><th className="table-head text-right">Buah</th><th className="table-head text-right">Brondol</th><th className="table-head text-right">Ketek</th><th className="table-head text-right">Total berat bersih</th><th className="table-head">Keterangan</th><th className="table-head text-right">Hasil akhir bersih</th></tr></thead><tbody>{palmRangeRows.length ? palmRangeRows.map(({ date, report, netKg, note }) => <tr key={date}><td className="table-cell">{formatShortDate(date)}</td><td className="table-cell text-right">{kg(report.yields[0].quantity)}</td><td className="table-cell text-right">{kg(report.yields[1].quantity)}</td><td className="table-cell text-right">{kg(report.yields[2].quantity)}</td><td className="table-cell text-right font-semibold text-plantation-800">{kg(netKg)}</td><td className="table-cell">{note || 'Tidak ada pengeluaran tercatat'}</td><td className="table-cell text-right font-medium">{formatRupiah(report.net)}</td></tr>) : <tr><td colSpan={7} className="table-cell py-8 text-center text-ink-500">Tidak ada laporan sawit tersimpan pada rentang tanggal ini.</td></tr>}</tbody>{palmRangeRows.length > 0 && <tfoot><tr className="bg-paper-100/80"><td colSpan={4} className="table-cell font-semibold">Total · {palmRangeRows.length} tanggal</td><td className="table-cell text-right font-semibold text-plantation-800">{kg(palmRangeNetKg)}</td><td className="table-cell" /><td className="table-cell text-right font-semibold">{formatRupiah(palmRangeNetAmount)}</td></tr></tfoot>}</table></div>}
       </div>
-        <div className="mt-6"><h3 className="mb-3 font-display text-lg text-plantation-950">Pembagian hasil bersih sawit · {formatShortDate(reportDate)}</h3><div className="mb-3 rounded-xl bg-paper-50 p-4"><div className="space-y-2"><CalcLine label="Total hasil sawit" value={formatRupiah(palm.gross)} dark /><CalcLine label="Pemakaian utama" value={`− ${formatRupiah(palm.primaryUse)}`} dark /><CalcLine label="Dasar upah" value={formatRupiah(palm.wageBase)} dark /><CalcLine label="Upah pengurus · no name (10%)" value={`− ${formatRupiah(palm.managerWage)}`} dark /><CalcLine label="Pemakaian tambahan" value={palm.additionalUseTotal > 0 ? `− ${formatRupiah(palm.additionalUseTotal)}` : formatRupiah(0)} dark /><div className="border-t border-ink-900/10 pt-2"><CalcLine label="Hasil akhir sawit" value={formatRupiah(palm.net)} dark strong /></div></div></div><div className="mb-3 flex items-center justify-between rounded-xl bg-plantation-700/8 px-4 py-3 font-semibold text-plantation-950"><span>Total bersih pembagian sawit</span><span>{formatRupiah(palm.net)}</span></div><div className="table-scroll overflow-x-auto"><table className="w-full min-w-[420px]"><thead><tr><th className="table-head">Penerima</th><th className="table-head">Pembagian</th><th className="table-head text-right">Nominal</th></tr></thead><tbody>{incomeDistribution(palm.net, palm.managerWage, 'hasil bersih sawit').map((item) => <tr key={item.name}><td className="table-cell font-medium">{item.name}</td><td className="table-cell">{item.basis}</td><td className="table-cell text-right font-semibold">{formatRupiah(item.amount)}</td></tr>)}</tbody></table></div></div>      </section>
+        <div className="mt-6"><h3 className="mb-3 font-display text-lg text-plantation-950">Pembagian hasil bersih sawit · {formatShortDate(reportDate)}</h3><div className="mb-3 rounded-xl bg-paper-50 p-4"><div className="space-y-2"><CalcLine label="Total hasil sawit" value={formatRupiah(palm.gross)} dark /><CalcLine label="Pemakaian utama" value={`− ${formatRupiah(palm.primaryUse)}`} dark /><CalcLine label="Dasar upah" value={formatRupiah(palm.wageBase)} dark /><CalcLine label={`Upah pengurus · ${managerName} (10%)`} value={`− ${formatRupiah(palm.managerWage)}`} dark /><CalcLine label="Pemakaian tambahan" value={palm.additionalUseTotal > 0 ? `− ${formatRupiah(palm.additionalUseTotal)}` : formatRupiah(0)} dark /><div className="border-t border-ink-900/10 pt-2"><CalcLine label="Hasil akhir sawit" value={formatRupiah(palm.net)} dark strong /></div></div></div><div className="mb-3 flex items-center justify-between rounded-xl bg-plantation-700/8 px-4 py-3 font-semibold text-plantation-950"><span>Total bersih pembagian sawit</span><span>{formatRupiah(palm.net)}</span></div><div className="table-scroll overflow-x-auto"><table className="w-full min-w-[420px]"><thead><tr><th className="table-head">Penerima</th><th className="table-head">Pembagian</th><th className="table-head text-right">Nominal</th></tr></thead><tbody>{incomeDistribution(palm.net, palm.managerWage, 'hasil bersih sawit').map((item) => <tr key={item.name}><td className="table-cell font-medium">{item.name}</td><td className="table-cell">{item.basis}</td><td className="table-cell text-right font-semibold">{formatRupiah(item.amount)}</td></tr>)}</tbody></table></div></div>      </section>
     </div>}
 
     {activeSection === 'rubber' && activeRubberSection === 'records' && <div id="rubber-panel-rubber" role="tabpanel" className="space-y-6">
@@ -865,7 +873,7 @@ export default function Rubber() {
 }
 
 function SummaryCard({ icon, label, value, detail, accent = false }) {
-  return <article className="card relative overflow-hidden p-4 sm:p-5"><span className={`absolute inset-x-0 top-0 h-1 ${accent ? 'bg-gold-500' : 'bg-plantation-700'}`} /><div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-plantation-700/8 text-plantation-800">{icon}</span><div className="min-w-0"><p className="text-xs text-ink-500">{label}</p><p className="mt-1 truncate font-display text-xl text-plantation-950">{value}</p><p className="mt-1 text-[11px] text-ink-400">{detail}</p></div></div></article>
+  return <article className="card relative min-w-0 overflow-hidden p-4 sm:p-5"><span className={`absolute inset-x-0 top-0 h-1 ${accent ? 'bg-gold-500' : 'bg-plantation-700'}`} /><div className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-plantation-700/8 text-plantation-800">{icon}</span><div className="min-w-0 flex-1"><p className="text-xs text-ink-500">{label}</p><p className="mt-1 break-words font-display text-[clamp(1rem,2.2vw,1.25rem)] leading-tight text-plantation-950 [overflow-wrap:anywhere]">{value}</p><p className="mt-1 text-[11px] text-ink-400">{detail}</p></div></div></article>
 }
 
 function DateNavigator({ date, today, onChange, allowFuture = false }) {

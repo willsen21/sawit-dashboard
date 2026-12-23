@@ -4,6 +4,7 @@ import { LayoutGrid, ClipboardList, Users, LogOut, Wallet, PanelLeftClose, Panel
 import { useAuth } from '../context/AuthContext'
 import { SHOW_FRUIT_PURCHASES } from '../config/features'
 import ChangePasswordModal from './ChangePasswordModal'
+import { useData } from '../context/DataContext'
 
 const defaultPurchaseKind = SHOW_FRUIT_PURCHASES ? 'buah' : 'brondolan'
 const ADMIN_LINKS = [
@@ -19,16 +20,18 @@ const OWNER_LINKS = [
   { to: `/owner/laporan/${defaultPurchaseKind}`, label: 'Laporan', icon: ClipboardList, children: [...(SHOW_FRUIT_PURCHASES ? [{ to: '/owner/laporan/buah', label: 'Buah' }] : []), { to: '/owner/laporan/brondolan', label: 'Brondolan' }, { to: '/owner/laporan/pinjaman', label: 'Kas Keluar' }] },
   { to: '/owner/operasional', label: 'Operasional Kebun', icon: CalendarDays },
   { to: '/owner/kebun-pribadi', label: 'Kebun', icon: Sprout },
-  { to: '/owner/getah', label: 'Getah', icon: Droplets },
+  { to: '/owner/getah', label: 'Sawit Pal 6', icon: Droplets },
   { to: '/owner/kontrol-transaksi', label: 'Kontrol Transaksi', icon: ShieldCheck },
   { to: '/owner/admin', label: 'Kelola Admin', icon: Users },
 ]
 
 export default function Sidebar({ role, collapsed, onToggle }) {
   const { currentUser, logout } = useAuth()
+  const { cancellationRequests = [], cashUnlockRequests = [] } = useData()
   const location = useLocation()
   const [showPasswordModal, setShowPasswordModal] = React.useState(false)
   const links = role === 'owner' ? OWNER_LINKS : ADMIN_LINKS
+  const requestCount = cancellationRequests.filter((item) => item.status === 'pending').length + cashUnlockRequests.filter((item) => item.status === 'pending').length
   const nestedMenuOpen = (path) => path.startsWith('/owner/laporan') || path.startsWith('/admin/catat-pembelian') || path.startsWith('/admin/pembelian/')
 
   return (
@@ -56,7 +59,7 @@ export default function Sidebar({ role, collapsed, onToggle }) {
               }
             >
               <Icon size={17} strokeWidth={2} />
-              {!collapsed && label}
+              {!collapsed && <>{label}{role === 'owner' && to === '/owner/kontrol-transaksi' && requestCount > 0 && <span className="ml-auto rounded-full bg-gold-400 px-2 py-0.5 text-[11px] font-semibold text-plantation-950">{requestCount}</span>}</>}
             </NavLink>
             {children && nestedMenuOpen(location.pathname) && location.pathname.startsWith(to.slice(0, to.lastIndexOf('/'))) && !collapsed && <div className="ml-9 mt-1 space-y-1 border-l border-paper-50/15 pl-3">
               {children.map((child) => <NavLink key={child.to} to={child.to} className={({ isActive }) => `block rounded-md px-3 py-2 text-sm transition-colors ${isActive ? 'bg-gold-500/10 font-medium text-gold-300' : 'text-paper-100/65 hover:bg-paper-50/5 hover:text-paper-50'}`}>{child.label}</NavLink>)}

@@ -894,13 +894,13 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     return { ok: true }
   }
 
-  function resolveCashUnlock(requestId, decision, ownerId) {
+  function resolveCashUnlock(requestId, decision, ownerId, decisionReason = '') {
     const request = cashUnlockRequests.find((item) => item.id === requestId)
     if (!request || request.status !== 'pending') return
     const approved = decision === 'approved'
-    setCashUnlockRequests((prev) => prev.map((item) => item.id === requestId ? { ...item, status: approved ? 'approved' : 'rejected', resolvedBy: ownerId, resolvedAt: new Date().toISOString() } : item))
+    setCashUnlockRequests((prev) => prev.map((item) => item.id === requestId ? { ...item, status: approved ? 'approved' : 'rejected', decisionReason: String(decisionReason || '').trim(), resolvedBy: ownerId, resolvedAt: new Date().toISOString() } : item))
     if (approved) setDailyCash((prev) => prev.map((day) => day.date === request.date ? { ...day, status: 'open' } : day))
-    addAuditLog({ action: approved ? 'Menyetujui buka kas' : 'Menolak buka kas', actorId: ownerId, detail: `${request.date}: ${request.reason}` })
+    addAuditLog({ action: approved ? 'Menyetujui buka kas' : 'Menolak buka kas', actorId: ownerId, detail: `${request.date}: ${request.reason}${String(decisionReason || '').trim() ? ` · Catatan owner: ${String(decisionReason).trim()}` : ''}` })
   }
 
   async function addTopup({ id, date, time, amount, source, note, adminId }) {

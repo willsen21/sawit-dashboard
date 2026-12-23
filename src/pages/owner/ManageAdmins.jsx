@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { KeyRound, Plus, PowerOff, Power, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import Modal from '../../components/Modal'
+import { supabase } from '../../lib/supabase'
 
 export default function ManageAdmins() {
   const { admins, addAdmin, toggleAdminActive, resetAdminPassword, cloudMode } = useAuth()
@@ -9,6 +10,9 @@ export default function ManageAdmins() {
   const [error, setError] = useState('')
   const [resetTarget, setResetTarget] = useState(null)
   const [newPassword, setNewPassword] = useState('')
+  const [inviteForm, setInviteForm] = useState({ name: '', username: '', email: '' })
+  const [inviteBusy, setInviteBusy] = useState(false)
+  const [notice, setNotice] = useState('')
 
   async function handleToggle(id) {
     const result = await toggleAdminActive(id)
@@ -18,6 +22,7 @@ export default function ManageAdmins() {
   function handleAdd(e) {
     e.preventDefault()
     setError('')
+    setNotice('')
     if (!form.name.trim() || !form.username.trim() || !form.password.trim()) {
       setError('Semua kolom wajib diisi.')
       return
@@ -38,11 +43,23 @@ export default function ManageAdmins() {
     setNewPassword('')
   }
 
+  async function handleInvite(event) {
+    event.preventDefault()
+    setError('')
+    if (!supabase) return setError('Koneksi Supabase belum tersedia.')
+    setInviteBusy(true)
+    const { error: invokeError } = await supabase.functions.invoke('invite-admin', { body: { display_name: inviteForm.name.trim(), username: inviteForm.username.trim(), email: inviteForm.email.trim() } })
+    setInviteBusy(false)
+    if (invokeError) return setError(invokeError.message || 'Undangan admin gagal dikirim.')
+    setInviteForm({ name: '', username: '', email: '' })
+    setNotice('Undangan berhasil dikirim. Admin perlu membuka tautan dari email untuk menetapkan akses.')
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-8 md:py-10">
       <header className="mb-6 flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-600">Pengaturan akses</p><h1 className="mt-1 font-display text-2xl">Kelola Admin</h1><p className="mt-1 max-w-2xl text-sm text-ink-500">Buat akun operator dan atur aksesnya untuk pencatatan harian.</p></div><span className="hidden h-12 w-12 items-center justify-center rounded-xl bg-plantation-700/10 text-plantation-700 sm:flex"><ShieldCheck size={23} /></span></header>
 
-      {cloudMode ? <section className="card mb-6 border-l-4 border-gold-500 p-5"><h2 className="font-medium text-ink-800">Menambahkan akun admin</h2><p className="mt-2 text-sm leading-relaxed text-ink-600">Untuk menjaga password tetap terlindungi, buat akun admin melalui Supabase → Authentication → Users, lalu tambahkan profilnya di tabel `profiles`. Langkah lengkap ada di <b>supabase/README.md</b>. Akun akan muncul di daftar ini setelah halaman dimuat ulang.</p></section> : <form onSubmit={handleAdd} className="card mb-6 grid gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end">
+      {cloudMode ? <form onSubmit={handleInvite} className="card mb-6 grid gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end"><div><label className="label">Nama</label><input className="input" required value={inviteForm.name} onChange={(event) => setInviteForm({ ...inviteForm, name: event.target.value })} /></div><div><label className="label">Username</label><input className="input" required value={inviteForm.username} onChange={(event) => setInviteForm({ ...inviteForm, username: event.target.value })} /></div><div><label className="label">Email admin</label><input className="input" type="email" required value={inviteForm.email} onChange={(event) => setInviteForm({ ...inviteForm, email: event.target.value })} /></div><button type="submit" disabled={inviteBusy} className="btn-primary disabled:opacity-60"><Plus size={16} />{inviteBusy ? 'Mengirim…' : 'Undang admin'}</button><p className="text-sm text-ink-600 md:col-span-2 xl:col-span-4">Tautan undangan dikirim melalui Supabase Auth. Edge Function memeriksa role owner; service role key hanya disimpan di sisi server.</p></form> : <form onSubmit={handleAdd} className="card mb-6 grid gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end">
         <div className="min-w-0">
           <label className="label">Nama</label>
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="mis. Budi Santoso" />
@@ -61,6 +78,7 @@ export default function ManageAdmins() {
         {error && <p className="text-sm text-red-700 md:col-span-2 xl:col-span-4">{error}</p>}
       </form>}
       {error && <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {notice && <p role="status" className="mb-4 rounded-md bg-plantation-700/8 px-3 py-2 text-sm text-plantation-900">{notice}</p>}
 
       <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-lg text-plantation-950">Daftar akun</h2><span className="rounded-full bg-plantation-700/10 px-3 py-1 text-xs font-medium text-plantation-700">{admins.length} admin</span></div>
       <div className="grid gap-3 sm:hidden">

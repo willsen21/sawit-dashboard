@@ -38,6 +38,9 @@
   .btn-ghost {
     @apply btn bg-white/60 text-plantation-900 hover:bg-white hover:-translate-y-0.5 border border-plantation-900/15 active:translate-y-0;
   }
+  .btn-secondary {
+    @apply btn-ghost;
+  }
   .btn-danger {
     @apply btn bg-white/60 text-red-700 hover:bg-red-50 hover:-translate-y-0.5 border border-red-200 active:translate-y-0;
   }
@@ -54,27 +57,6 @@
     box-shadow: 0 1px 2px rgb(15 36 27 / 0.035), 0 8px 24px rgb(15 36 27 / 0.035);
     transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
   }
-  .chart-surface {
-    @apply ml-14 rounded-lg border border-plantation-900/10 px-1 pt-2;
-    background-color: #fbfdfb;
-    background-image:
-      linear-gradient(to right, rgb(58 107 88 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(58 107 88 / 0.045) 1px, transparent 1px);
-    background-size: 36px 36px;
-  }
-  .chart-shell {
-    @apply relative;
-  }
-  .chart-y-labels {
-    @apply absolute left-0 top-3 bottom-9 flex w-12 flex-col justify-between text-right text-[10px] text-ink-500;
-  }
-  .chart-x-labels {
-    @apply ml-14 mr-3 mt-1 grid text-center text-[10px] leading-tight text-ink-500;
-    grid-template-columns: repeat(var(--chart-points, 7), minmax(0, 1fr));
-  }
-  .chart-x-labels span { min-width: 0; }
-  .chart-x-labels b { @apply block font-medium text-ink-700; }
-  .chart-x-labels small { @apply block text-[9px]; }
   .pagination-bar {
     @apply flex flex-wrap items-center justify-between gap-3 border-t border-ink-900/10 bg-white px-4 py-2.5;
   }
@@ -82,19 +64,18 @@
     @apply relative overflow-hidden border-plantation-900/15;
     background: #ffffff;
   }
-  .cash-summary::before {
-    content: '';
-    @apply absolute inset-x-0 top-0 h-1 bg-gold-500;
-  }
   .cash-summary-icon {
-    @apply flex h-9 w-9 items-center justify-center rounded-lg bg-plantation-900 text-gold-400;
+    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-plantation-900 text-gold-400;
   }
   .cash-stats {
     @apply overflow-hidden rounded-lg border border-plantation-900/10 bg-white/75;
   }
   .cash-stat {
     @apply px-4 py-3;
+    container-type: inline-size;
   }
+  .cash-stat-value { font-size: clamp(.8rem, 11cqi, 1.1rem); }
+  .cash-stat-value-main { font-size: clamp(.8rem, 11cqi, 1.5rem); }
   .cash-stat + .cash-stat {
     @apply border-l border-plantation-900/10;
   }
@@ -152,6 +133,7 @@
   .welcome-toast-icon { @apply flex h-9 w-9 items-center justify-center rounded-full bg-gold-400/15 text-gold-400; }
   .table-cell {
     @apply px-4 py-3.5 text-sm text-ink-900 border-b border-ink-900/15;
+    font-variant-numeric: tabular-nums;
   }
   .table-head {
     @apply px-4 py-3 text-left text-[11px] uppercase tracking-[0.08em] font-bold text-ink-700 border-b-2 border-ink-900/15 bg-paper-100/90;
@@ -205,10 +187,10 @@
       linear-gradient(155deg, #FBF9F3 0%, #F8F6EF 48%, #F5F2E9 100%);
   }
   .app-sidebar {
-    background-image: linear-gradient(155deg, #0F241B 0%, #16302A 58%, #1E3F36 100%);
-    box-shadow: 8px 0 30px rgb(15 36 27 / 0.10);
-    border-right: 1px solid rgb(255 255 255 / 0.045);
+    background-color: #0F241B;
+    border-right: 1px solid rgb(255 255 255 / 0.05);
   }
+  .sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .18) transparent; }
   .app-content { @apply relative min-h-screen; }
   .app-content { overflow-x: clip; }
   .app-content::before {
@@ -226,12 +208,11 @@
   }
   .app-page { position: relative; z-index: 1; animation: page-enter 360ms cubic-bezier(.22, 1, .36, 1) both; transform-origin: top center; }
   .app-page > * { animation: section-enter 420ms cubic-bezier(.22, 1, .36, 1) both; }
-  .stat-card { @apply relative overflow-hidden; animation: stat-card-in 520ms cubic-bezier(.22, 1, .36, 1) var(--stat-delay, 0ms) both; }
-  .stat-card::before { content: ''; @apply absolute inset-x-0 top-0 h-1 bg-plantation-700; }
-  .stat-card-gold::before { @apply bg-gold-500; }
-  .stat-card-danger::before { @apply bg-red-600; }
-  .stat-card-action { @apply transition-all duration-200; }
-  .stat-card-action:hover { transform: translateY(-4px); box-shadow: 0 12px 28px rgb(15 36 27 / 0.12); }
+  .stat-card { @apply relative overflow-hidden; container-type: inline-size; animation: stat-card-in 420ms cubic-bezier(.22, 1, .36, 1) var(--stat-delay, 0ms) both; }
+  /* Ukuran angka mengikuti lebar kartu, supaya rupiah panjang tetap satu baris di HP. */
+  .stat-value { font-size: clamp(1rem, 10cqi, 1.75rem); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+  .stat-card-action { @apply cursor-pointer transition-all duration-200; }
+  .stat-card-action:hover { border-color: rgb(42 82 69 / .35); box-shadow: 0 8px 22px rgb(15 36 27 / 0.09); }
   .modal-backdrop { animation: fade-in 180ms ease-out both; backdrop-filter: blur(3px); }
   .modal-panel { animation: modal-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
   .login-visual { isolation: isolate; }
@@ -248,18 +229,6 @@
   .login-panel { animation: login-panel-in 600ms cubic-bezier(.22, 1, .36, 1) both; }
   .login-brand { animation: fade-in 700ms ease-out 120ms both; }
   .login-copy { animation: section-enter 700ms cubic-bezier(.22, 1, .36, 1) 180ms both; }
-  .sidebar-link { position: relative; overflow: hidden; }
-  .sidebar-link::before {
-    content: '';
-    position: absolute;
-    inset: 8px auto 8px 0;
-    width: 3px;
-    border-radius: 0 999px 999px 0;
-    background: #E3B155;
-    transform: scaleY(0);
-    transition: transform 180ms ease;
-  }
-  .sidebar-link[aria-current="page"]::before { transform: scaleY(1); }
   .table-scroll tbody tr:nth-child(even),
   .card > .overflow-x-auto tbody tr:nth-child(even) { background-color: rgb(245 239 227 / .22); }
   .table-scroll tbody tr:hover,
@@ -280,13 +249,6 @@
 @keyframes login-panel-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes light-sweep { 0%, 65%, 100% { background-position: 180% 0; } 82% { background-position: -80% 0; } }
 @keyframes login-orbit { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .55; } 50% { transform: translate(-14px, -10px) scale(1.04); opacity: 1; } }
-@keyframes palm-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(2deg); } }
-@keyframes fruit-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(5deg); } }
-@keyframes truck-drive { 0% { opacity: 0; transform: translateX(0); } 2% { opacity: 1; } 68% { opacity: 1; transform: translateX(calc(100vw + 1500px)); } 70%, 100% { opacity: 0; transform: translateX(calc(100vw + 1500px)); } }
-@keyframes woman-chase { from { transform: translateY(0) scale(.76); } to { transform: translateY(-2px) scale(.76); } }
-@keyframes woman-arm-run { from { transform: rotate(-22deg); } to { transform: rotate(23deg); } }
-@keyframes woman-leg-run { from { transform: rotate(17deg) translateY(-1px); } to { transform: rotate(-19deg) translateY(1px); } }
-@keyframes firefly { 0%, 100% { opacity: .25; transform: translateY(0) scale(.8); } 50% { opacity: .9; transform: translateY(-9px) scale(1.2); } }
 @keyframes loading-progress { 0% { transform: translateX(-110%); } 55% { transform: translateX(85%); } 100% { transform: translateX(220%); } }
 @keyframes loading-drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(18px, -12px, 0) scale(1.08); } }
 @keyframes loading-orbit { to { transform: rotate(360deg); } }
@@ -298,32 +260,7 @@
 .login-orbit { animation: login-orbit 11s ease-in-out infinite; }
 .login-orbit-delay { animation-delay: -5s; }
 .loading-progress { animation: loading-progress 1.6s ease-in-out infinite; }
-.dashboard-scene { -webkit-mask-image: linear-gradient(to right, transparent 0%, black 38%); mask-image: linear-gradient(to right, transparent 0%, black 38%); }
-.dashboard-palms { opacity: .78; }
-.dashboard-palm { transform-box: fill-box; transform-origin: 50% 100%; animation: palm-sway 5.5s ease-in-out infinite; }
-.dashboard-palm-small { animation-delay: -2.8s; animation-duration: 6.5s; }
-.dashboard-fruit { transform-box: fill-box; transform-origin: 50% 0%; animation: fruit-sway 3.6s ease-in-out infinite; }
-.dashboard-truck { z-index: 1; bottom: 5px; left: -126px; width: 108px; filter: drop-shadow(0 3px 4px rgb(0 0 0 / .18)); animation: truck-drive 18s linear infinite; }
-.woman-chasing { transform-box: fill-box; transform-origin: 50% 100%; animation: woman-chase .42s ease-in-out infinite alternate; }
-.woman-run-arms { transform-box: fill-box; transform-origin: 50% 10%; animation: woman-arm-run .38s ease-in-out infinite alternate; }
-.woman-run-legs { transform-box: fill-box; transform-origin: 50% 0%; animation: woman-leg-run .38s ease-in-out infinite alternate; }
-.woman-leg-b { animation-delay: -.19s; }
-.dashboard-woman-two .woman-run-arms { animation-delay: -.15s; }
-.dashboard-woman-two .woman-run-legs { animation-delay: -.12s; }
-.dashboard-firefly { animation: firefly 3s ease-in-out infinite; }
-.dashboard-firefly-two { animation-delay: -1.1s; }
-.dashboard-firefly-three { animation-delay: -2s; }
-.dashboard-scene .dashboard-palm,
-.dashboard-scene .dashboard-fruit,
-.dashboard-scene .dashboard-truck,
-.dashboard-scene .woman-chasing,
-.dashboard-scene .woman-run-arms,
-.dashboard-scene .woman-run-legs,
-.dashboard-scene .dashboard-firefly { animation: none !important; }
-.dashboard-scene .woman-chasing { transform: scale(.76); }
-.dashboard-scene .dashboard-truck { left: 22%; opacity: .85; }
-.dashboard-today-card { animation: section-enter 600ms cubic-bezier(.22, 1, .36, 1) 120ms both; }
-.dashboard-stone-card { animation: section-enter 500ms cubic-bezier(.22, 1, .36, 1) 180ms both; }
+.dashboard-scene { opacity: .5; -webkit-mask-image: linear-gradient(to right, transparent 15%, black 75%); mask-image: linear-gradient(to right, transparent 15%, black 75%); }
 .loading-screen {
   background-color: #F8F6EF;
   background-image: radial-gradient(ellipse at 16% 12%, rgb(227 177 85 / .15), transparent 27rem), radial-gradient(ellipse at 86% 78%, rgb(58 107 88 / .13), transparent 30rem), linear-gradient(145deg, #FBF9F3 0%, #F4F1E7 100%);
@@ -352,9 +289,7 @@
   html, body { overflow-x: hidden; }
   .app-content::before { display: none; }
   .app-page { min-width: 0; }
-  .dashboard-scene { opacity: .72; -webkit-mask-image: linear-gradient(to right, transparent 0%, black 48%); mask-image: linear-gradient(to right, transparent 0%, black 48%); }
-  .dashboard-palms { width: 100%; opacity: .56; }
-  .dashboard-truck, .dashboard-woman { display: none; }
+  .dashboard-scene { opacity: .2; }
   .btn { min-height: 44px; }
   .welcome-toast { left: 1rem; right: 1rem; top: max(1rem, env(safe-area-inset-top)); }
   .mobile-header { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
@@ -377,18 +312,10 @@
   .table-cell { @apply px-3 py-3 text-[13px]; }
   .pagination-bar { @apply items-stretch px-3; }
   .pagination-bar > div { max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
-  .chart-y-labels { @apply w-10 text-[9px]; }
-  .chart-surface { @apply ml-11; }
-  .chart-x-labels { @apply ml-11 mr-1 text-[9px]; }
-  .chart-x-labels small { font-size: 8px; }
   .cash-summary { @apply p-4; }
   .cash-stat { @apply px-3 py-3; }
   .low-cash-alert { @apply px-3; }
   .modal-panel { max-height: calc(100dvh - 1.5rem); overflow-y: auto; }
-}
-
-@media (max-width: 767px) {
-  .dashboard-scene { display: none; }
 }
 
 @media (hover: hover) and (pointer: fine) {

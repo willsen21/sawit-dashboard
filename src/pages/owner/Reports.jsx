@@ -588,7 +588,7 @@ export default function Reports() {
           >Semua penutupan kas</button>}
         </div>}
 
-        {!(reportKind === 'brondolan' && brondolanView === 'monthly') && <div className={`grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${reportKind === 'brondolan' ? 'lg:grid-cols-2' : 'lg:grid-cols-4'}`}>
+        {!(reportKind === 'brondolan' && brondolanView === 'monthly') && <div className={`grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${reportKind === 'brondolan' ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
           <div>
             <label className="label">Dari tanggal</label>
             <input
@@ -601,14 +601,6 @@ export default function Reports() {
                 setPage(1)
               }}
             />
-          </div>
-          <div>
-            <label className="label">Status pembayaran</label>
-            <select className="input" value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}>
-              <option value="all">Semua status</option>
-              <option value="paid">Sudah bayar</option>
-              <option value="unpaid">Belum bayar</option>
-            </select>
           </div>
           {reportKind === 'buah' && <div>
             <label className="label">CV</label>
@@ -630,10 +622,18 @@ export default function Reports() {
               }}
             />
           </div>
+          <div>
+            <label className="label">Status pembayaran</label>
+            <select className="input" value={paymentStatus} onChange={(e) => { setPaymentStatus(e.target.value); setPage(1) }}>
+              <option value="all">Semua status</option>
+              <option value="paid">Sudah bayar</option>
+              <option value="unpaid">Belum bayar</option>
+            </select>
+          </div>
         </div>}
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Jumlah transaksi" value={summary.count.toLocaleString('id-ID')} delay={0} />
         <StatCard label="Total berat bersih" value={`${summary.totalWeight.toLocaleString('id-ID')} kg`} delay={100} />
         <StatCard label="Total pembelian" value={formatRupiah(summary.totalValue)} tone="gold" delay={200} />
@@ -645,14 +645,14 @@ export default function Reports() {
           <div className="flex items-start gap-3"><span className="cash-summary-icon"><Wallet size={17} /></span><div><h2 className="font-display text-lg text-plantation-950">Rekap harian brondolan</h2><p className="mt-0.5 text-xs text-ink-500">Perhitungan memakai berat bersih × harga/kg pada setiap catatan. Harmini dihitung dengan tambahan Rp10/kg.</p><p className="mt-1 text-[11px] text-ink-500">Pilih kartu untuk melihat catatan pembentuk nilainya di tabel bawah.</p></div></div>
           {dailyClose.closure?.status === 'locked' ? <span className="rounded-full bg-plantation-700/10 px-3 py-1 text-xs font-semibold text-plantation-800">Kas ditutup</span> : <span className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-semibold text-gold-700">Kas belum ditutup</span>}
         </div>
-        <div className="grid gap-px bg-ink-900/8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid gap-px bg-ink-900/8 sm:grid-cols-2 ${dailyClose.personal > 0 ? 'sm:[&>*:first-child]:col-span-2 lg:grid-cols-5 lg:[&>*:first-child]:col-span-1' : 'lg:grid-cols-4'}`}>
           <CloseMetric label="Total berat bersih" value={`${dailyClose.netKg.toLocaleString('id-ID')} kg`} hint="Semua catatan pembelian" active={dailyDetailFilter === 'weight'} onClick={() => selectDailyDetail('weight')} />
           <CloseMetric label="Pembayaran via kas kebun" value={formatRupiah(dailyClose.cash)} tone="green" hint="Klik untuk melihat catatan kas" active={dailyDetailFilter === 'cash'} onClick={() => selectDailyDetail('cash')} />
           <CloseMetric label="Pembayaran via transfer" value={formatRupiah(dailyClose.transfer)} tone="blue" hint="Klik untuk melihat catatan transfer" active={dailyDetailFilter === 'transfer'} onClick={() => selectDailyDetail('transfer')} />
           {dailyClose.personal > 0 && <CloseMetric label="Talangan pribadi" value={formatRupiah(dailyClose.personal)} hint="Klik untuk melihat catatan talangan" active={dailyDetailFilter === 'personal'} onClick={() => selectDailyDetail('personal')} />}
           <CloseMetric label="Kas keluar (dipisah)" value={formatRupiah(dailyClose.loans)} tone="gold" hint="Klik untuk melihat catatan kas keluar" active={dailyDetailFilter === 'loans'} onClick={() => selectDailyDetail('loans')} />
         </div>
-        <div className="grid gap-3 border-t border-ink-900/8 bg-paper-50/70 p-4 sm:grid-cols-3">
+        <div className="grid gap-3 border-t border-ink-900/8 bg-paper-50/70 p-4 sm:grid-cols-2">
           <CloseBalance label="Sisa menurut sistem" value={dailyClose.closure?.systemCashAtClose} onClick={() => selectDailyDetail('all')} active={dailyDetailFilter === 'all'} />
           <CloseBalance label="Uang fisik dihitung admin" value={dailyClose.closure?.countedCash} onClick={() => selectDailyDetail('all')} active={dailyDetailFilter === 'all'} />
         </div>
@@ -731,7 +731,7 @@ export default function Reports() {
         {tableRows.length > PAGE_SIZE && <Pagination page={page} pages={pageCount} setPage={setPage} />}
         </>}
       </div>
-      {brondolanProfit && <section className="mb-6 overflow-hidden rounded-2xl border border-plantation-900/10 bg-white shadow-soft">
+      {brondolanProfit && <section className="mb-6 mt-6 overflow-hidden rounded-2xl border border-plantation-900/10 bg-white shadow-soft">
         <div className="border-b border-ink-900/8 bg-gradient-to-r from-plantation-50 to-white px-5 py-4">
           <h2 className="font-display text-lg text-plantation-950">Perhitungan keuntungan brondolan</h2>
           <p className="mt-1 text-xs text-ink-500">Tanggal {formatShortDate(range[0])} · (Kojek)/(Armini): berat bersih × 20 · lainnya: berat bersih × 30</p>

@@ -71,7 +71,6 @@ export default function OwnerDashboard() {
     ['Kas awal', cashToday.exists ? formatRupiah(cashToday.initialAmount) : 'Belum diatur'],
     ['Kas masuk', `+${formatRupiah(cashToday.totalTopup + (cashToday.totalLoanRepayments || 0))}`],
     ['Pembelian via kas', `−${formatRupiah(cashToday.totalPurchaseUsed)}`],
-    ...(cashToday.totalUsed > cashToday.totalPurchaseUsed ? [['Modal batu', `−${formatRupiah(cashToday.totalUsed - cashToday.totalPurchaseUsed)}`]] : []),
     ['Kas keluar', `−${formatRupiah(cashToday.totalLoans)}`],
   ]
   const purchaseCards = [

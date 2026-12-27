@@ -8,6 +8,7 @@ import { parseKgInput } from '../lib/kgUtils'
 import { parseRupiahInput } from '../lib/currencyInput'
 import { calculateFarmHarvest } from '../lib/farmCalculations'
 import { calculateStoneStockCost } from '../lib/stoneCalculations'
+import { CLOSED_WITHOUT_STONE, STONE_CAPITAL_CORRECTION_DATE, correctClosedDay } from '../lib/stoneCashCorrection'
 import { newPurchaseAdjustment, reportedPurchaseTotal } from '../lib/purchaseCalculations'
 import { cashOutCategory } from '../lib/cashOut'
 
@@ -18,7 +19,6 @@ const COLLECTION_NAMES = ['suppliers', 'transactions', 'dailyCash', 'topups', 'c
 const CLOUD_DATA_CUTOFF = '2026-10-10'
 const OWNER_REFRESH_COLLECTIONS = ['transactions', 'cashLoans', 'topups', 'dailyCash', 'cancellationRequests', 'cashUnlockRequests', 'stoneStock', 'stoneSales', 'stoneUses', 'pineappleStock', 'pineappleSales', 'cashOpeningNotes']
 const ADMIN_REFRESH_COLLECTIONS = [...OWNER_REFRESH_COLLECTIONS]
-const STONE_CAPITAL_CORRECTION_DATE = '2026-10-26'
 const STONE_CAPITAL_STALE_CLOSE = 17_936_450
 const STONE_CAPITAL_CORRECTED_CLOSE = 17_941_450
 const CLOUD_PAGE_SIZE = 500
@@ -462,18 +462,10 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     setDailyCash((previous) => {
       let changed = false
       const corrected = previous.map((day) => {
-        if (day.status !== 'locked') return day
+        if (day.status !== 'locked' || day.date !== STONE_CAPITAL_CORRECTION_DATE) return day
         const stoneCapital = stoneStock.filter((item) => item.date === day.date && (!day.closedAt || (!item.createdAt || item.createdAt <= day.closedAt) && (!item.updatedAt || item.updatedAt <= day.closedAt))).reduce((sum, item) => sum + Number(item.capitalCost || 0), 0)
-        if (day.date !== STONE_CAPITAL_CORRECTION_DATE) {
-          if ((!day.correctedAt && !day.stoneCapitalExcludedFromCash) || !Number.isFinite(Number(day.systemCashAtClose))) return day
-          const systemCashAtClose = Number(day.systemCashAtClose) - stoneCapital
-          const cashDifference = Number.isFinite(Number(day.countedCash)) ? Number(day.countedCash) - systemCashAtClose : day.cashDifference
-          const { correctedAt, stoneCapitalExcludedFromCash, ...originalDay } = day
-          changed = true
-          return { ...originalDay, systemCashAtClose, cashDifference }
-        }
         const knownStaleClose = Number(day.systemCashAtClose) === STONE_CAPITAL_STALE_CLOSE
-        if ((day.stoneCapitalExcludedFromCash && !knownStaleClose) || (stoneCapital <= 0 && !knownStaleClose) || !Number.isFinite(Number(day.systemCashAtClose))) return day
+        if ((day.stoneCapitalExcludedFromCash !== undefined && !knownStaleClose) || (stoneCapital <= 0 && !knownStaleClose) || !Number.isFinite(Number(day.systemCashAtClose))) return day
         const systemCashAtClose = knownStaleClose ? STONE_CAPITAL_CORRECTED_CLOSE : Number(day.systemCashAtClose) + stoneCapital
         const cashDifference = Number.isFinite(Number(day.countedCash)) ? Number(day.countedCash) - systemCashAtClose : day.cashDifference
         changed = true
@@ -845,7 +837,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       countedCash: amount,
       systemCashAtClose: expectedCash,
       cashDifference: amount - expectedCash,
-      stoneCapitalExcludedFromCash: true,
+      stoneCapitalExcludedFromCash: CLOSED_WITHOUT_STONE,
       closedAt,
       closedBy: actorId,
     } : d)))
@@ -857,7 +849,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     if (currentUser?.role !== 'owner') return { ok: false, message: 'Hanya owner yang dapat mengoreksi hitungan kas admin.' }
     const amount = Number(countedCash)
     if (!Number.isFinite(amount) || amount < 0) return { ok: false, message: 'Uang fisik harus berupa angka 0 atau lebih.' }
-    const existing = dailyCash.find((item) => item.date === dateKey)
+    const existing = closedCash.find((item) => item.date === dateKey)
     if (!existing || existing.status !== 'locked') return { ok: false, message: 'Data penutupan kas tidak ditemukan atau belum ditutup.' }
     const previousAmount = Number(existing.countedCash)
     if (!Number.isFinite(previousAmount)) return { ok: false, message: 'Data hitungan fisik admin belum tersedia untuk dikoreksi.' }
@@ -869,6 +861,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
       ...item,
       countedCash: amount,
       cashDifference: amount - systemCash,
+      ...(existing.stoneCorrection ? { systemCashAtClose: systemCash, stoneCapitalExcludedFromCash: CLOSED_WITHOUT_STONE } : {}),
       countedCashEditedAt: editedAt,
       countedCashEditedBy: actorId,
     } : item))
@@ -1271,21 +1264,16 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
         : Number(t.total)
       return sum + total
     }, 0)
-    const totalStoneCapital = dateKey === STONE_CAPITAL_CORRECTION_DATE
-      ? 0
-      : stoneStock.filter((item) => item.date === dateKey).reduce((sum, item) => sum + Number(item.capitalCost || 0), 0)
-    const totalUsed = totalPurchaseUsed + totalStoneCapital
     const todaysLoans = cashLoans.filter((loan) => loan.date === dateKey)
     const totalLoans = todaysLoans.reduce((sum, loan) => sum + Number(loan.amount), 0)
     const cashOutByCategory = Object.fromEntries([...new Set(todaysLoans.map(cashOutCategory))].map((category) => [category, todaysLoans.filter((loan) => cashOutCategory(loan) === category).reduce((sum, loan) => sum + Number(loan.amount || 0), 0)]))
-    const remaining = initialAmount + totalTopup + totalLoanRepayments - totalUsed - totalLoans
+    const remaining = initialAmount + totalTopup + totalLoanRepayments - totalPurchaseUsed - totalLoans
     return {
       exists: !!cash,
       status: cash?.status || 'open',
       initialAmount,
       totalTopup,
       totalLoanRepayments,
-      totalUsed,
       totalPurchaseUsed,
       totalLoans,
       cashOutByCategory,
@@ -1303,6 +1291,12 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     return map
   }, [suppliers])
 
+  // Yang dibaca halaman; `dailyCash` tetap berisi catatan asli untuk sinkronisasi.
+  const closedCash = useMemo(
+    () => dailyCash.map((day) => (day.status === 'locked' ? correctClosedDay(day, stoneStock, getCashSummary(day.date).remaining) : day)),
+    [dailyCash, stoneStock, transactions, topups, cashLoans, suppliers]
+  )
+
   const value = {
     suppliers,
     supplierMap,
@@ -1318,7 +1312,7 @@ useLayoutEffect(() => { saveItem('cashOpeningNotes', cashOpeningNotes) }, [cashO
     resolveCancellation,
     cancellationRequests,
     auditLogs,
-    dailyCash,
+    dailyCash: closedCash,
     getDailyCash,
     setInitialCash,
     lockDay,

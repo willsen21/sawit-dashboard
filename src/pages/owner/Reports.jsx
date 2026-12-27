@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, Pencil, Save, Trash2, Wallet } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, Copy, Download, Pencil, Save, Trash2, Wallet } from 'lucide-react'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { useData } from '../../context/DataContext'
@@ -21,6 +21,7 @@ import { deductionPercentLabel, newPurchaseAdjustment, reportedPurchasePrice, re
 import { formatRupiahInput, parseRupiahInput } from '../../lib/currencyInput'
 import { formatKgInput, numberToInput } from '../../lib/kgUtils'
 import { cashOutCategory } from '../../lib/cashOut'
+import { buildDailyRecap } from '../../lib/dailyRecap'
 
 const CVS = ['Sinar Mandiri', 'Jaya Agung']
 const parseNumber = (value) => Number(String(value || '').replaceAll('.', '').replace(',', '.')) || 0
@@ -185,7 +186,7 @@ export default function Reports() {
   const { pathname } = useLocation()
   const reportKind = pathname.endsWith('/brondolan') ? 'brondolan' : 'buah'
   const { currentUser } = useAuth()
-  const { transactions, cashLoans, dailyCash, supplierMap, updateTransaction, editTransaction, editCashLoan, deleteCashLoan, deleteTransaction, editDailyCashCount } = useData()
+  const { transactions, cashLoans, dailyCash, supplierMap, updateTransaction, editTransaction, editCashLoan, deleteCashLoan, deleteTransaction, editDailyCashCount, getCashSummary } = useData()
   const [range, setRange] = useState(() => computeQuickRange('Hari ini'))
   const [activeQuick, setActiveQuick] = useState('Hari ini')
   const [brondolanView, setBrondolanView] = useState('daily')
@@ -198,6 +199,7 @@ export default function Reports() {
   const [dailyDetailFilter, setDailyDetailFilter] = useState(null)
   const [showCashDifferenceDetails, setShowCashDifferenceDetails] = useState(false)
   const [cashEditTarget, setCashEditTarget] = useState(null)
+  const [recap, setRecap] = useState(null)
   const [cashEditValue, setCashEditValue] = useState('')
   const [cashEditError, setCashEditError] = useState('')
   const [editTarget, setEditTarget] = useState(null)
@@ -527,6 +529,20 @@ export default function Reports() {
     setPage(1)
   }
 
+  async function copyRecap(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function openRecap() {
+    const result = buildDailyRecap({ date: range[0], transactions, supplierMap, cash: getCashSummary(range[0]), closure: dailyClose.closure })
+    setRecap({ ...result, copied: await copyRecap(result.text) })
+  }
+
   function shiftReportDay(amount) {
     const current = range[0] === range[1] ? range[0] : range[1]
     const next = toDateKey(addDays(parseDateKey(current), amount))
@@ -547,6 +563,7 @@ export default function Reports() {
           {reportKind === 'brondolan' && <p className="mt-1 text-xs text-ink-500">Pinjaman kas tampil di tabel sebagai kas keluar; ringkasan total pembelian hanya menghitung brondolan.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          {dailyClose && <button type="button" className="btn-ghost" onClick={openRecap}><Copy size={16} /> Salin rekapan</button>}
           <button className="btn-primary" onClick={() => { setExportRange(range); setShowExportOptions(true) }}>
             <Download size={16} /> Unduh laporan
           </button>
@@ -799,6 +816,14 @@ export default function Reports() {
       </Modal>
       <Modal open={!!deleteTarget} onClose={() => { setDeleteTarget(null); setDeleteError('') }} title={deleteTarget?.type === 'loan' ? 'Hapus pinjaman kas' : 'Hapus catatan pembelian'}>
         {deleteTarget && <div className="space-y-4"><p className="text-sm leading-relaxed text-ink-700">Yakin menghapus {deleteTarget.type === 'loan' ? 'pinjaman kas' : 'catatan pembelian'} <b>{deleteTarget.record.name || 'ini'}</b> tanggal <b>{formatShortDate(deleteTarget.record.date)}</b> senilai <b>{formatRupiah(deleteTarget.type === 'loan' ? deleteTarget.record.amount : reportedPurchaseTotal(deleteTarget.record, supplierMap, reportKind))}</b>? {deleteTarget.type === 'loan' ? 'Saldo kas akan dihitung ulang.' : 'Catatan akan dibatalkan dan tidak ditampilkan di laporan.'}</p>{deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}<div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setDeleteTarget(null)}>Batal</button><button type="button" className="btn-danger" onClick={confirmDelete}><Trash2 size={16} /> Hapus</button></div></div>}
+      </Modal>
+      <Modal open={!!recap} onClose={() => setRecap(null)} title="Rekapan harian">
+        {recap && <div className="space-y-4">
+          <p role="status" className={`text-sm ${recap.copied ? 'text-plantation-700' : 'text-red-700'}`}>{recap.copied ? 'Sudah tersalin. Tinggal tempel ke catatan atau WhatsApp.' : 'Belum tersalin otomatis. Tekan Salin lagi, atau pilih teks di bawah lalu salin.'}</p>
+          <textarea readOnly aria-label="Teks rekapan" className="input resize-none leading-relaxed tabular-nums" rows={Math.min(18, recap.text.split('\n').length + 1)} value={recap.text} />
+          {recap.warnings.length > 0 ? <div className="rounded-xl border border-gold-500/35 bg-gold-400/10 px-4 py-3 text-sm text-ink-700"><p className="font-semibold text-plantation-950">Perlu diperhatikan (tidak ikut tersalin)</p><ul className="mt-1.5 list-disc space-y-1 pl-4">{recap.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div> : <p className="text-sm text-plantation-700">Hitungan sudah dicek dan cocok semua.</p>}
+          <div className="flex justify-end gap-3"><button type="button" className="btn-ghost" onClick={() => setRecap(null)}>Tutup</button><button type="button" className="btn-primary" onClick={async () => { const copied = await copyRecap(recap.text); setRecap((current) => current && { ...current, copied }) }}><Copy size={16} /> Salin lagi</button></div>
+        </div>}
       </Modal>
       <Modal open={showExportOptions} onClose={() => setShowExportOptions(false)} title="Unduh laporan">
         <div className="space-y-5">
